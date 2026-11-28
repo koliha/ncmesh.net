@@ -9,7 +9,7 @@ LEAFLET = ('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/
            '<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>')
 # path, title, description, layout, uses map
 PAGES = [
-    ('', 'NC Mesh', 'A statewide text network North Carolinians run themselves, on small radios.', 'home', True),
+    ('', 'NC Mesh', 'A statewide text network North Carolinians run themselves, on small radios.', 'home', False),
     ('start/', 'Get started', 'Set up a Meshtastic radio for NC Mesh: every setting, for iPhone and Android.', 'toc', False),
     ('map/', 'Map', 'Live map of NC Mesh radios.', 'map', True),
     ('messages/', 'Messages', 'Messages on LongFast and NCMesh from the last 30 days.', 'plain msgpage', False),

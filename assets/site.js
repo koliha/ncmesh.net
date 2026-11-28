@@ -253,17 +253,33 @@
     into.appendChild(s); return s;
   }
 
+  /* map credits (the map page and the home page picture). Esri's rules: "Powered by Esri" on the map and every data
+     source named, which may fold behind a toggle on small screens; OpenStreetMap's credit always shows. The sources
+     are the tile service's own copyrightText (read 11-28; it can change). */
+  var MAP_ATTR = '<span class="attr-short">Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> | <a href="#" class="attr-more">Sources&hellip;</a></span><span class="attr-full">Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Sources: Esri, TomTom, Garmin, FAO, NOAA, USGS, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, and the GIS User Community</span>';
+  document.addEventListener("click", function (ev) {
+    var more = ev.target.closest && ev.target.closest(".attr-more");
+    if (!more) return;
+    ev.preventDefault();
+    var box = more.closest(".credit, .leaflet-control-attribution");
+    if (box) box.classList.toggle("open");
+  });
+  /* North Carolina with a margin: the map stays inside it, and our server only fetches tiles inside it (server/tilebox.py) */
+  var NC_BOX = [[33.3, -85.0], [37.1, -74.8]], NC_FIT = [[33.84, -84.32], [36.59, -75.46]];
+
   $$("[data-map]").forEach(function (box) {
     if (!window.L) return;
     var full = box.hasAttribute("data-full");
-    var map = L.map(box, { zoomControl: true, scrollWheelZoom: full, attributionControl: true, worldCopyJump: true })
-      .setView([35.45, -79.6], 7);
-    if (!full && window.innerWidth > 1000) map.panBy([-260, 0], { animate: false });
+    var map = L.map(box, { zoomControl: true, scrollWheelZoom: full, attributionControl: true, zoomSnap: 0.5,
+      minZoom: 5, maxZoom: 15, maxBounds: NC_BOX, maxBoundsViscosity: 0.8 });
+    map.fitBounds(NC_FIT, { animate: false });
     map.zoomControl.setPosition("bottomright");
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 17, className: "tiles-dark",
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    /* Esri's current dark-gray basemap through our own server: each tile is fetched from Esri once and kept on disk
+       (nginx /tiles/dark/, server/tilebox.py), like radiogreensboro.com */
+    L.tileLayer(BASE + "tiles/dark/{z}/{y}/{x}.png", {
+      tileSize: 512, zoomOffset: -1, minZoom: 5, maxZoom: 15, maxNativeZoom: 15, attribution: MAP_ATTR
     }).addTo(map);
+    map.attributionControl.setPrefix(false);
     map.createPane("links").style.zIndex = 390;   // under the node dots
     map.createPane("focus").style.zIndex = 395;
     var layer = L.layerGroup().addTo(map), linkLayer = L.layerGroup().addTo(map), focus = L.layerGroup().addTo(map);

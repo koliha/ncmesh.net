@@ -72,7 +72,8 @@ section.w{max-width:1180px;margin:auto;padding:72px 20px 0}
 /* home hero: live map behind the pitch on wide screens */
 .home .hero{position:relative;height:100vh;min-height:700px;overflow:hidden}
 .home .hero header.bar{position:absolute;top:0;left:0;right:0}
-.home #map{position:absolute;inset:0;background:var(--bg)}
+.heromap{position:absolute;inset:0;background:#1d1d1d}.heromap>a,.heromap img{display:block;width:100%;height:100%}.heromap img{object-fit:cover;object-position:50% 50%}
+.heromap .credit{position:absolute;z-index:455;right:16px;bottom:96px;padding:1px 7px;border-radius:4px}
 .shade{position:absolute;inset:0;z-index:401;pointer-events:none;background:linear-gradient(90deg,#081318f2 0%,#081318c0 30%,#08131833 58%,#0813180d 100%),linear-gradient(#0b1d2ccc 0%,#0000 22%,#0000 72%,#081318 100%)}
 .pitch{position:absolute;z-index:450;left:40px;top:50%;transform:translateY(-46%);max-width:640px;pointer-events:none}.pitch *{pointer-events:auto}
 .pitch h1{font-size:clamp(54px,7.4vw,118px);line-height:.88}.pitch p{font-size:21px;font-weight:300;max-width:520px;margin:0 0 22px}
@@ -138,8 +139,13 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0c1c24;color:var(--text)}
 .leaflet-container a.leaflet-popup-close-button{color:var(--text)}
 .leaflet-control-zoom a{background:#0c1c24!important;color:var(--text)!important;border-color:var(--line)!important}
-.leaflet-control-attribution{background:#081318b0!important;color:#cfd8dc!important}.leaflet-control-attribution a{color:var(--green2)!important}
-.tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.35)}
+.leaflet-control-attribution,.credit{background:#081318c8!important;color:#b9c6cc!important;font:11px/1.5 Outfit,system-ui,sans-serif;white-space:nowrap}
+.leaflet-control-attribution a,.credit a{color:var(--green2)!important}
+.leaflet-control-attribution .attr-full,.credit .attr-full{display:none}
+.leaflet-control-attribution.open,.credit.open{white-space:normal;max-width:calc(100vw - 32px)}
+.leaflet-control-attribution.open .attr-short,.credit.open .attr-short{display:none}
+.leaflet-control-attribution.open .attr-full,.credit.open .attr-full{display:inline}
+@media(min-width:1001px){.mapbox .attr-short{display:none}.mapbox .attr-full{display:inline}}
 
 /* messages page */
 .msgpage .air{height:auto;min-height:60vh}
@@ -160,7 +166,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .home .hero header.bar{position:relative;order:0}
  .pitch{position:relative;order:1;transform:none;left:0;top:0;padding:34px 18px 6px;max-width:none}
  .pitch h1{font-size:clamp(50px,15vw,84px)}.pitch p{font-size:18px}
- .home #map{position:relative;order:2;height:320px;margin:14px 16px 0;border-radius:20px;border:1px solid var(--line)}
+ .heromap{position:relative;order:2;margin:14px 16px 0;border-radius:20px;border:1px solid var(--line);overflow:hidden}.heromap img{height:auto}
+ .heromap .credit{right:0;bottom:0;border-radius:6px 0 0 0;font-size:10px}
  .shade{display:none}
  .home .air{position:static;order:3;width:auto;height:430px;margin:14px 16px 0}
  .home .nums{margin-top:14px}

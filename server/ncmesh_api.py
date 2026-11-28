@@ -17,7 +17,7 @@ and answers JSON at /api/... on 127.0.0.1 for nginx.
 Everything stored came over the air in the open. Message text is stored as
 text and must only ever be rendered as text.
 """
-import collections, json, os, re, sqlite3, struct, subprocess, threading, time
+import collections, io, json, math, os, re, sqlite3, struct, subprocess, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -272,12 +272,12 @@ def broker_status():
     return {'online': up is not None, 'clients': clients, 'uptime': up}
 
 _cache = {}
-def cached(key, ttl, fn):
+def cached(key, ttl, fn, raw=False):
     v = _cache.get(key)
     if v and v[0] > time.time(): return v[1]
     if len(_cache) > 1000:   # per-node keys: drop what has expired
         for k in [k for k, x in list(_cache.items()) if x[0] <= time.time()]: _cache.pop(k, None)
-    body = json.dumps(fn(), separators=(',', ':')).encode()
+    body = fn() if raw else json.dumps(fn(), separators=(',', ':')).encode()
     _cache[key] = (time.time() + ttl, body); return body
 
 def q(sql, args=()):
@@ -340,6 +340,78 @@ def api_node(n):
         names = {nid(i): [s, l] for i, s, l in q('select id, short_name, long_name from nodes where id in (%s)' % ','.join('?' * len(ids)), tuple(ids))}
     return {'now': now, 'node': node, 'heard': heard, 'links': links, 'telem': telem, 'traces': traces, 'names': names}
 
+# The home page's picture: the stored Esri tiles (server/tilebox.py) with the radios heard in the last 24 hours on
+# top, framed on North Carolina's width. A picture, so the home page loads no map library and no tiles of its own.
+OUTLINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nc_outline.json')   # from make_basemap.py
+TILES = '/var/tiles-ncmesh/tiles/dark'
+FRAMES = {'wide': (7, 1.3), 'tight': (6, 2.3)}   # tile zoom (512 px tiles) and width / height
+NC_W, NC_E, NC_MID = -84.55, -75.25, 35.2
+DOT = {'router': ('#ffb547', 5.5), 'gateway': ('#5cc8ff', 4.5), 'node': ('#8ff06d', 4.5)}
+_base = {}
+
+def merc(lat, lon, z):   # pixels in the world at tile zoom z (512 px tiles)
+    n = 512 * 2 ** z
+    return ((lon + 180) / 360 * n,
+            (1 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat))) / math.pi) / 2 * n)
+
+def tile_image(z, y, x):
+    from PIL import Image
+    path = '%s/%d/%d/%d.png' % (TILES, z, y, x)
+    if not os.path.exists(path):   # ask nginx, which fetches it from Esri once and stores it
+        try:
+            req = urllib.request.Request('http://127.0.0.1/tiles/dark/%d/%d/%d.png' % (z, y, x), headers={'Host': 'ncmesh.net'})
+            urllib.request.urlopen(req, timeout=20).read()
+        except Exception:
+            return None
+    try: return Image.open(path).convert('RGB')
+    except Exception: return None
+
+def basemap(frame):
+    """Tiles and NC's outline for one frame, kept a day (ten minutes if a tile was missing)."""
+    from PIL import Image, ImageDraw
+    b = _base.get(frame)
+    if b and b[0] > time.time(): return b[1]
+    z, aspect = FRAMES[frame]
+    x0, ymid = merc(NC_MID, NC_W, z)
+    x1 = merc(NC_MID, NC_E, z)[0]
+    w = int(x1 - x0); h = int(w / aspect); x0 = int(x0); y0 = int(ymid - h / 2)
+    img = Image.new('RGB', (w, h), '#1d1d1d'); missing = 0
+    for ty in range(y0 // 512, (y0 + h) // 512 + 1):
+        for tx in range(x0 // 512, (x0 + w) // 512 + 1):
+            t = tile_image(z, ty, tx)
+            if t is None: missing += 1
+            else: img.paste(t, (tx * 512 - x0, ty * 512 - y0))
+    over = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(over)
+    for ring in json.load(open(OUTLINE)):
+        pts = [merc(lat, lon, z) for lon, lat in ring]
+        d.line([(px - x0, py - y0) for px, py in pts], fill=(111, 220, 75, 110), width=2 if frame == 'wide' else 1)
+    img = Image.alpha_composite(img.convert('RGBA'), over)
+    frame_info = (img, x0, y0, z)
+    _base[frame] = (time.time() + (600 if missing else 86400), frame_info)
+    return frame_info
+
+def map_picture(frame):
+    from PIL import Image, ImageDraw, ImageFilter
+    base, x0, y0, z = basemap(frame)
+    w, h = base.size; now = int(time.time()); S = 2   # dots drawn at twice the size, then scaled down: smooth edges
+    dots = {'node': [], 'gateway': [], 'router': []}
+    for lat, lon, role, gw in q('select lat, lon, role, gateway_time from nodes where last_heard>=? and lat is not null', (now - 86400,)):
+        k = 'router' if role in ROUTERS else 'gateway' if gw and now - gw < 86400 else 'node'
+        px, py = merc(lat, lon, z); dots[k].append(((px - x0) * S, (py - y0) * S))
+    scale = 1 if frame == 'wide' else 0.8
+    glow = Image.new('RGBA', (w * S, h * S)); g = ImageDraw.Draw(glow)
+    layer = Image.new('RGBA', (w * S, h * S)); d = ImageDraw.Draw(layer)
+    for k in ('node', 'gateway', 'router'):   # routers drawn last, on top
+        col, r = DOT[k]; r *= S * scale
+        for x, y in dots[k]:
+            g.ellipse((x - r * 2.4, y - r * 2.4, x + r * 2.4, y + r * 2.4), fill=col + '55')
+            d.ellipse((x - r, y - r, x + r, y + r), fill=col, outline='#081318', width=S)
+    glow = glow.filter(ImageFilter.GaussianBlur(4 * S))
+    top = Image.alpha_composite(glow, layer).resize((w, h), Image.LANCZOS)
+    out = Image.alpha_composite(base, top).convert('RGB')
+    buf = io.BytesIO(); out.save(buf, 'WEBP', quality=78, method=5)
+    return buf.getvalue()
+
 def api_messages(ch, before, limit):
     args, w = [], []
     if ch in CHANNELS: w.append('m.channel=?'); args.append(ch)
@@ -380,9 +452,9 @@ def api_status():
 class H(BaseHTTPRequestHandler):
     server_version = 'ncmesh'
     def log_message(self, *a): pass
-    def send(self, body, code=200, ttl=15):
+    def send(self, body, code=200, ttl=15, ctype='application/json; charset=utf-8'):
         self.send_response(code)
-        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Type', ctype)
         self.send_header('Cache-Control', 'public, max-age=%d' % ttl)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
@@ -406,6 +478,10 @@ class H(BaseHTTPRequestHandler):
                 body = cached('d%d' % n, 30, lambda: api_node(n))
                 if body == b'null': return self.send(b'{"error":"not found"}', 404, 30)
                 return self.send(body, ttl=30)
+            if u.path == '/api/map.webp':
+                frame = g('f', 'wide')
+                if frame not in FRAMES: raise ValueError
+                return self.send(cached('pic' + frame, 300, lambda: map_picture(frame), raw=True), ttl=300, ctype='image/webp')
             if u.path == '/api/stats': return self.send(cached('s', 15, api_stats))
             if u.path == '/api/status': return self.send(cached('st', 60, api_status), ttl=60)
         except ValueError:
