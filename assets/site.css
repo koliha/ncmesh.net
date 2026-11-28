@@ -196,7 +196,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  /* phones: the picture (/api/map.webp?f=phone, NC low in a portrait frame) fades in behind the headline */
  .heromap{position:absolute;top:0;left:0;right:0;bottom:auto;height:min(150vw,800px);order:0}
  .heromap>a,.heromap picture{display:block;height:100%}
- .heromap img{position:static;width:100%;height:100%;object-fit:cover;object-position:50% 75%}
+ .heromap img{position:static;width:100%;height:100%;object-fit:cover;object-position:88% 75%}
  .heromap .credit{right:10px;top:78px;bottom:auto;border-radius:4px;font-size:10px}
  .shade{display:block;bottom:auto;height:min(150vw,800px);background:linear-gradient(#081318e6 0%,#081318b8 30%,#08131866 60%,#081318d0 88%,#081318 100%)}
  .home .hero{background:none}
