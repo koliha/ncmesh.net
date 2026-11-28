@@ -32,7 +32,7 @@ KEEP = 30 * 86400   # refusals and old events kept
 RULES = {'login': 'wrong username or password', 'client-id': 'client id is not a Meshtastic radio or app',
          'banned': 'banned radio tried to log in', 'banned-topic': 'published under a banned radio id',
          'not-own-topic': "published under another radio's id (bridge)", 'outside': 'published outside msh/US/'}
-STRIKE_RULES = ('client-id', 'banned', 'banned-topic', 'not-own-topic', 'outside')   # what counts toward a firewall block
+STRIKE_RULES = ('client-id', 'banned', 'banned-topic', 'not-own-topic')   # toward a firewall block ('outside' is a radio set up with the wrong root topic, not abuse)
 
 SCHEMA = '''
 create table if not exists bans(node text primary key, reason text, created_ts real, created_by text);
