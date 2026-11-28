@@ -140,36 +140,136 @@
     return "node";
   }
   var COLOR = { router: "#ffb547", gateway: "#5cc8ff", node: "#8ff06d" };
-  function popup(n, now) {
+  function title(s) { return s ? s.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : ""; }
+  function decId(id) { return String(parseInt(id.slice(1), 16)); }
+  function fahr(c) { return Math.round(c * 9 / 5 + 32) + "°F"; }
+  function shareUrl(id) { return location.origin + BASE.replace(location.origin, "") + "map/?node=" + id; }
+  function snrClass(s) { return s == null ? "unk" : s >= 3 ? "good" : s >= -7 ? "fair" : "weak"; }
+  var SNR_COLOR = { good: "#8ff06d", fair: "#ffd25c", weak: "#ff7b6b", unk: "#9fb3bb" };
+  function snrText(s) { return s == null ? "" : "SNR " + (Math.round(s * 4) / 4) + " dB"; }
+  var HOW = [[1, "heard directly by a linked radio"], [2, "neighbour reports"], [4, "traceroutes"]];
+  function how(k) { return HOW.filter(function (h) { return k & h[0]; }).map(function (h) { return h[1]; }).join(", "); }
+  function badge(n, now, cls) {
+    var b = el("span", "badge" + (cls ? " " + cls : ""), n.short || (n.id || "").slice(-4));
+    b.style.background = COLOR[kind(n, now)];
+    return b;
+  }
+  /* the facts we show for a node, in order; empty ones are skipped */
+  function facts(n, now) {
+    var setup = null;
+    if (n.region || n.preset) {
+      setup = [n.region, title(n.preset)].filter(Boolean).join(" · ");
+    }
+    var weather = [n.temp != null ? fahr(n.temp) + " (" + Math.round(n.temp) + "°C)" : null,
+      n.hum != null ? Math.round(n.hum) + "% humidity" : null, n.press != null ? Math.round(n.press) + " hPa" : null].filter(Boolean).join(" · ");
+    return [
+      ["Radio", hwName(n.hw)], ["Role", roleName(n.role)], ["Last heard", n.last ? ago(n.last, now) : null],
+      ["Firmware", n.fw], ["Setup", setup],
+      ["Default channel", n.defch == null ? null : n.defch ? "yes" : "no"],
+      ["Battery", n.batt == null ? null : n.batt > 100 ? "plugged in" : n.batt + "%"],
+      ["Voltage", n.volt == null ? null : n.volt.toFixed(2) + " V"],
+      ["Channel busy", n.chutil == null ? null : n.chutil + "%"],
+      ["Own airtime", n.airutil == null ? null : n.airutil + "% of the last hour"],
+      ["Uptime", n.uptime == null ? null : span(n.uptime)],
+      ["Altitude", n.alt == null || n.alt > 42949000 ? null : num(Math.round(n.alt * 3.281)) + " ft (" + num(n.alt) + " m)"],
+      ["Weather", weather || null], ["Nodes nearby", n.near],
+      ["Server link", n.gw && now - n.gw < 86400 ? "connected to our MQTT server" : null],
+      ["Position updated", n.pos ? ago(n.pos, now) : null], ["First heard", n.first ? ago(n.first, now) : null]
+    ].filter(function (l) { return l[1] != null && l[1] !== ""; });
+  }
+  function factList(n, now, into) {
+    facts(n, now).forEach(function (l) {
+      var d = el("div"); d.appendChild(el("span", "muted", l[0] + ": ")); d.appendChild(document.createTextNode(l[1])); into.appendChild(d);
+    });
+    if (n.prec && n.prec < 20) into.appendChild(el("div", "muted", "Position is approximate, as the owner chose."));
+  }
+  function copy(text, btn) {
+    var done = function () { var t = btn.textContent; btn.textContent = "Copied"; setTimeout(function () { btn.textContent = t; }, 1500); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { window.prompt("Copy this link:", text); });
+    else window.prompt("Copy this link:", text);
+  }
+  function nodeHead(n, now) {
+    var h = el("div", "nhead");
+    h.appendChild(badge(n, now));
+    var t = el("div", "body");
+    t.appendChild(el("b", null, n.long || n.id));
+    t.appendChild(el("div", "muted", n.id + " · " + decId(n.id)));
+    h.appendChild(t);
+    return h;
+  }
+  function popup(n, now, details) {
     var p = el("div", "pop");
-    p.appendChild(el("b", null, n.long || n.id));
-    p.appendChild(el("div", "muted", (n.short ? n.short + " · " : "") + n.id));
-    var lines = [
-      ["Radio", hwName(n.hw)], ["Role", roleName(n.role)], ["Last heard", ago(n.last, now)],
-      ["Firmware", n.fw], ["Battery", n.batt == null ? null : n.batt > 100 ? "plugged in" : n.batt + "%"],
-      ["Nodes nearby", n.near], ["Channel busy", n.chutil == null ? null : n.chutil + "%"]
-    ];
-    if (n.gw && now - n.gw < 86400) lines.push(["Server link", "connected to our MQTT server"]);
-    lines.forEach(function (l) { if (l[1] != null && l[1] !== "") { var d = el("div"); d.appendChild(el("span", "muted", l[0] + ": ")); d.appendChild(document.createTextNode(l[1])); p.appendChild(d); } });
-    if (n.prec && n.prec < 20) p.appendChild(el("div", "muted", "Position is approximate, as the owner chose."));
+    p.appendChild(nodeHead(n, now));
+    factList(n, now, p);
+    var row = el("div", "btns");
+    if (details) {
+      var d = el("button", "on", "Full details"); d.type = "button";
+      d.addEventListener("click", function () { details(n.id); }); row.appendChild(d);
+    } else {
+      var a = el("a", "on", "Full details"); a.href = BASE + "map/?node=" + n.id; row.appendChild(a);
+    }
+    var c = el("button", null, "Copy link"); c.type = "button";
+    c.addEventListener("click", function () { copy(shareUrl(n.id), c); }); row.appendChild(c);
+    p.appendChild(row);
     return p;
   }
+  /* a small line chart of [time, value] pairs across the last 7 days */
+  function chart(label, pts, fmt, now) {
+    pts = pts.filter(function (p) { return p[1] != null; });
+    if (pts.length < 2) return null;
+    var W = 320, H = 70, t0 = now - 7 * 86400, lo = Infinity, hi = -Infinity;
+    pts.forEach(function (p) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); });
+    if (hi === lo) { hi += 1; lo -= 1; }
+    var pad = (hi - lo) * .1; lo -= pad; hi += pad;
+    var line = pts.map(function (p) {
+      return (W * (p[0] - t0) / (now - t0)).toFixed(1) + "," + (H - H * (p[1] - lo) / (hi - lo)).toFixed(1);
+    }).join(" ");
+    var box = el("div", "chart");
+    var cap = el("div", "cap");
+    cap.appendChild(el("span", null, label));
+    cap.appendChild(el("b", null, fmt(pts[pts.length - 1][1])));
+    box.appendChild(cap);
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("preserveAspectRatio", "none");
+    var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("points", line); svg.appendChild(pl);
+    box.appendChild(svg);
+    box.appendChild(el("div", "axis", "7 days ago · low " + fmt(lo + pad) + " · high " + fmt(hi - pad) + " · now"));
+    return box;
+  }
+  function section(into, name, note) {
+    var s = el("section"); s.appendChild(el("h3", null, name));
+    if (note) s.appendChild(el("p", "muted", note));
+    into.appendChild(s); return s;
+  }
+
   $$("[data-map]").forEach(function (box) {
     if (!window.L) return;
     var full = box.hasAttribute("data-full");
     var map = L.map(box, { zoomControl: true, scrollWheelZoom: full, attributionControl: true, worldCopyJump: true })
-      .setView([35.45, -79.6], full ? 7 : 7);
+      .setView([35.45, -79.6], 7);
     if (!full && window.innerWidth > 1000) map.panBy([-260, 0], { animate: false });
-    map.zoomControl.setPosition(full ? "bottomright" : "bottomright");
-    var tl = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    map.zoomControl.setPosition("bottomright");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 17, className: "tiles-dark",
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
-    void tl;
-    var layer = L.layerGroup().addTo(map), all = [], days = +(box.getAttribute("data-days") || 7), now = Date.now() / 1000;
-    var ctl = full ? $(".mapctl") : null;
+    map.createPane("links").style.zIndex = 390;   // under the node dots
+    map.createPane("focus").style.zIndex = 395;
+    var layer = L.layerGroup().addTo(map), linkLayer = L.layerGroup().addTo(map), focus = L.layerGroup().addTo(map);
+    var all = [], byId = {}, markers = {}, links = [], days = +(box.getAttribute("data-days") || 7), now = Date.now() / 1000;
+    var ctl = full ? $(".mapctl") : null, panel = full ? $("[data-detail]") : null;
+    var linkBox = ctl ? $("[data-links]", ctl) : null, linkKey = $("[data-linkkey]");
+    var pad = function () { return L.point(12, ctl ? ctl.offsetHeight + 24 : 12); };
+    var wanted = full ? new URLSearchParams(location.search).get("node") : null;
+    function name(id) { var n = byId[id]; return n ? n.long || n.short || id : id; }
+    function where(id) { var n = byId[id]; return n && n.lat != null ? [n.lat, n.lon] : null; }
+    function goTo(id, openPanel) {
+      var m = markers[id];
+      if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 11)); m.openPopup(); }
+      if (openPanel && panel) details(id);
+    }
     function draw() {
-      layer.clearLayers();
+      layer.clearLayers(); markers = {};
       var q = ctl ? $("input", ctl).value.trim().toLowerCase() : "";
       var shown = 0, res = ctl ? $(".results", ctl) : null;
       if (res) res.textContent = "";
@@ -180,8 +280,8 @@
         var m = L.circleMarker([n.lat, n.lon], {
           radius: k === "router" ? 7 : 5.5, color: "#081318", weight: 1.5, fillColor: COLOR[k], fillOpacity: .95
         });
-        m.bindPopup(function () { return popup(n, now); }, { autoPanPaddingTopLeft: L.point(12, ctl ? ctl.offsetHeight + 24 : 12) });
-        m.addTo(layer); shown++;
+        m.bindPopup(function () { return popup(n, now, panel ? details : null); }, { autoPanPaddingTopLeft: pad(), maxWidth: 320 });
+        m.addTo(layer); markers[n.id] = m; shown++;
         if (res && q && shown <= 30) {
           var b = el("button", null, (n.long || n.id) + (n.short ? " (" + n.short + ")" : ""));
           b.addEventListener("click", function () {
@@ -192,10 +292,156 @@
         }
       });
       if (ctl) $(".count", ctl).textContent = shown + " on the map · " + all.length + " heard in " + (days === 1 ? "24 hours" : days + " days");
+      drawLinks();
+    }
+    function drawLinks() {
+      linkLayer.clearLayers();
+      if (!linkBox || !linkBox.checked) { if (ctl) $(".lcount", ctl).textContent = ""; return; }
+      var n = 0;
+      links.forEach(function (l) {
+        if (!markers[l[0]] || !markers[l[1]]) return;   // both ends must be on the map (and match a search)
+        var c = snrClass(l[2]);
+        var line = L.polyline([where(l[0]), where(l[1])], { pane: "links", color: SNR_COLOR[c], weight: 2, opacity: .75 });
+        line.bindPopup(function () {
+          var p = el("div", "pop");
+          p.appendChild(el("b", null, name(l[0]) + " ↔ " + name(l[1])));
+          p.appendChild(el("div", null, (l[2] != null ? snrText(l[2]) + " · " : "") + "last seen " + ago(l[3], now)));
+          p.appendChild(el("div", "muted", "Seen in " + how(l[4]) + "."));
+          return p;
+        }, { autoPanPaddingTopLeft: pad() });
+        line.addTo(linkLayer); n++;
+      });
+      if (ctl) $(".lcount", ctl).textContent = n + " links between nodes on the map" + (days > 7 ? " (last 7 days)" : "");
+    }
+    function loadLinks() {
+      if (!linkBox || !linkBox.checked) return drawLinks();
+      get("links?days=" + Math.min(days, 7)).then(function (d) { links = d.links; drawLinks(); }).catch(function () {});
     }
     function load() {
-      get("nodes?days=" + days).then(function (d) { all = d.nodes; now = d.now; draw(); }).catch(function () {});
+      return get("nodes?days=" + days).then(function (d) {
+        all = d.nodes; now = d.now; byId = {};
+        all.forEach(function (n) { byId[n.id] = n; });
+        draw(); loadLinks();
+      }).catch(function () {});
     }
+
+    /* detail panel (map page) */
+    function details(id) {
+      if (!panel) return;
+      panel.hidden = false; panel.textContent = ""; panel.appendChild(el("p", "muted", "Loading…"));
+      if (history.replaceState) history.replaceState(null, "", "?node=" + id);
+      get("node?id=" + encodeURIComponent(id)).then(function (d) { render(d); })
+        .catch(function () { panel.textContent = ""; panel.appendChild(closeBtn()); panel.appendChild(el("p", "muted", "That node has not been heard in the last 30 days.")); });
+    }
+    function closeBtn() {
+      var x = el("button", "x", "✕"); x.type = "button"; x.setAttribute("aria-label", "Close details");
+      x.addEventListener("click", function () {
+        panel.hidden = true; focus.clearLayers();
+        if (history.replaceState) history.replaceState(null, "", location.pathname);
+      });
+      return x;
+    }
+    function nodeLink(id, names) {
+      var nm = names && names[id], label = byId[id] ? name(id) : nm ? nm[1] || nm[0] || id : id;
+      if (id === "!ffffffff") return el("span", "muted", "unknown relay");
+      var a = el("a", null, label); a.href = "?node=" + id;
+      a.addEventListener("click", function (e) { e.preventDefault(); goTo(id, true); });
+      return a;
+    }
+    function render(d) {
+      var n = d.node, t = d.now;
+      panel.textContent = "";
+      panel.appendChild(closeBtn());
+      panel.appendChild(nodeHead(n, t));
+      var row = el("div", "btns");
+      if (markers[n.id]) { var s = el("button", null, "Show on map"); s.type = "button"; s.addEventListener("click", function () { goTo(n.id); }); row.appendChild(s); }
+      var c = el("button", null, "Copy link"); c.type = "button"; c.addEventListener("click", function () { copy(shareUrl(n.id), c); }); row.appendChild(c);
+      panel.appendChild(row);
+      factList(n, t, section(panel, "Overview"));
+
+      /* focus: this node's links, drawn whether or not the links layer is on */
+      focus.clearLayers();
+      var here = where(n.id);
+      var merged = {}, order = [];
+      d.links.forEach(function (l) {
+        var m = merged[l.id];
+        if (!m) { m = merged[l.id] = { id: l.id, short: l.short, long: l.long, last: 0, kinds: 0 }; order.push(m); }
+        if (l.heard_us) m.theyHear = l.snr; else m.weHear = l.snr;
+        m.last = Math.max(m.last, l.last); m.kinds |= l.kinds;
+      });
+      order.forEach(function (m) {
+        var o = where(m.id);
+        if (here && o) L.polyline([here, o], { pane: "focus", color: "#ffffff", weight: 3, opacity: .85 }).addTo(focus);
+      });
+
+      var tel = d.telem;   // [t, batt, volt, chutil, airutil, temp, hum, press]
+      var col = function (i, f) { return tel.map(function (r) { return [r[0], r[i] == null ? null : f ? f(r[i]) : r[i]]; }); };
+      var charts = [
+        chart("Battery", col(1, function (v) { return v > 100 ? null : v; }), function (v) { return Math.round(v) + "%"; }, t),
+        chart("Voltage", col(2), function (v) { return v.toFixed(2) + " V"; }, t),
+        chart("Channel busy", col(3), function (v) { return v.toFixed(1) + "%"; }, t),
+        chart("Own airtime", col(4), function (v) { return v.toFixed(1) + "%"; }, t)
+      ].filter(Boolean);
+      if (charts.length) { var s1 = section(panel, "Power and airtime", "Last 7 days."); charts.forEach(function (x) { s1.appendChild(x); }); }
+      var wx = [
+        chart("Temperature", col(5), fahr, t),
+        chart("Humidity", col(6), function (v) { return Math.round(v) + "%"; }, t),
+        chart("Pressure", col(7), function (v) { return Math.round(v) + " hPa"; }, t)
+      ].filter(Boolean);
+      if (wx.length) { var s2 = section(panel, "Weather", "From this node's sensors, last 7 days."); wx.forEach(function (x) { s2.appendChild(x); }); }
+
+      var s3 = section(panel, "Heard by", "Radios linked to our server that passed this node's packets along, last 7 days.");
+      if (!d.heard.length) s3.appendChild(el("p", "muted", "None in the last 7 days" + (n.gw ? ". This node uploads to the server itself." : ".")));
+      d.heard.forEach(function (h) {
+        var r = el("div", "item"); r.appendChild(nodeLink(h.id, d.names));
+        var bits = [ago(h.last, t), h.n + (h.n === 1 ? " packet" : " packets")];
+        if (h.hops === 0) bits.push("direct" + (h.snr != null ? ", " + snrText(h.snr) + (h.rssi ? ", RSSI " + h.rssi : "") : ""));
+        else if (h.hops != null) bits.push(h.hops + (h.hops === 1 ? " hop" : " hops"));
+        r.appendChild(el("div", "muted", bits.join(" · "))); s3.appendChild(r);
+      });
+
+      var s4 = section(panel, "Radio links", "Radios this node hears or is heard by over the air, last 7 days. Drawn in white on the map.");
+      if (!order.length) s4.appendChild(el("p", "muted", "No links seen in the last 7 days."));
+      order.forEach(function (m) {
+        var r = el("div", "item"); r.appendChild(nodeLink(m.id, d.names));
+        var bits = [];
+        if (m.theyHear !== undefined) bits.push("hears this node" + (m.theyHear != null ? " (" + snrText(m.theyHear) + ")" : ""));
+        if (m.weHear !== undefined) bits.push("heard by this node" + (m.weHear != null ? " (" + snrText(m.weHear) + ")" : ""));
+        r.appendChild(el("div", "muted", bits.join(" · ") + " · " + ago(m.last, t) + " · from " + how(m.kinds)));
+        s4.appendChild(r);
+      });
+
+      var s5 = section(panel, "Traceroutes", "The latest 5 traceroutes through this node.");
+      if (!d.traces.length) s5.appendChild(el("p", "muted", "None in the last 7 days."));
+      d.traces.forEach(function (tr) {
+        var r = el("div", "item trace");
+        var hd = el("div"); hd.appendChild(nodeLink(tr.from, d.names)); hd.appendChild(document.createTextNode(" to ")); hd.appendChild(nodeLink(tr.to, d.names));
+        r.appendChild(hd);
+        r.appendChild(el("div", "muted", ago(tr.rx, t) + " · " + (tr.fwd[0].length - 2) + (tr.fwd[0].length === 3 ? " relay" : " relays")));
+        [["Out", tr.fwd], ["Back", tr.back]].forEach(function (leg) {
+          var path = leg[1][0], snr = leg[1][1];
+          if (path.length < 2) return;
+          var p = el("div", "path"); p.appendChild(el("span", "muted", leg[0] + ": "));
+          path.forEach(function (id, i) {
+            if (i) p.appendChild(el("span", "hop " + snrClass(snr[i - 1]), snr[i - 1] != null ? " → " + Math.round(snr[i - 1]) + " dB → " : " → "));
+            p.appendChild(nodeLink(id, d.names));
+          });
+          r.appendChild(p);
+        });
+        var b = el("button", "small", "Show route on map"); b.type = "button";
+        b.addEventListener("click", function () {
+          focus.clearLayers();
+          var pts = tr.fwd[0].map(where).filter(Boolean);
+          if (pts.length < 2) { b.textContent = "Not enough of this route has positions"; return; }
+          var pl = L.polyline(pts, { pane: "focus", color: "#ffffff", weight: 3, dashArray: "6 6" }).addTo(focus);
+          map.fitBounds(pl.getBounds(), { padding: [40, 40] });
+        });
+        r.appendChild(b);
+        s5.appendChild(r);
+      });
+      panel.scrollTop = 0;
+    }
+
     if (ctl) {
       $("input", ctl).addEventListener("input", draw);
       $$("[data-days]", ctl).forEach(function (b) {
@@ -205,7 +451,26 @@
         });
       });
     }
-    load(); setInterval(function () { if (!document.hidden) load(); }, 120000);
+    if (linkBox) {
+      try { linkBox.checked = localStorage.getItem("ncmesh-links") === "1"; } catch (e) { /* storage blocked */ }
+      if (linkKey) linkKey.hidden = !linkBox.checked;
+      linkBox.addEventListener("change", function () {
+        try { localStorage.setItem("ncmesh-links", linkBox.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
+        if (linkKey) linkKey.hidden = !linkBox.checked;
+        loadLinks();
+      });
+    }
+    load().then(function () {
+      if (wanted && /^![0-9a-f]{8}$/i.test(wanted)) {
+        wanted = wanted.toLowerCase();
+        if (!byId[wanted] && days < 30) {   // older than this window: widen to 30 days, then look again
+          var b30 = ctl && $("[data-days='30']", ctl);
+          if (b30) { b30.click(); setTimeout(function () { goTo(wanted, true); }, 1500); return; }
+        }
+        goTo(wanted, true);
+      }
+    });
+    setInterval(function () { if (!document.hidden) load(); }, 120000);
   });
 
   /* status page */

@@ -5,8 +5,8 @@
 <link rel="icon" href="../favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script><link rel="stylesheet" href="../assets/site.css?v=272a23b6">
-<script src="../assets/site.js?v=70247e81" defer></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script><link rel="stylesheet" href="../assets/site.css?v=f0dcce2d">
+<script src="../assets/site.js?v=7094249c" defer></script>
 </head><body class="mappage">
 <div class="stage">Staging preview of the new NC Mesh site.</div>
 <header class="bar g"><a class="logo" href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh home" width="122" height="44"></a><button class="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="../start/">Get started</a><a href="../map/" aria-current="page">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/">Status</a><a href="../about/">About</a><a class="pill" href="https://discord.gg/AUjz5RGGVu">Discord</a></nav></header><div class="mapbox"><div id="map" data-map data-full data-days="7" aria-label="Map of NC Mesh nodes"></div>
@@ -14,6 +14,9 @@
 <div class="tabs"><button data-days="1">24 hours</button><button class="on" data-days="7">7 days</button><button data-days="30">30 days</button></div>
 <div class="count">Loading nodes…</div>
 <div class="legend"><span><i style="background:#8ff06d"></i>Node</span><span><i style="background:#5cc8ff"></i>Linked to our server</span><span><i style="background:#ffb547"></i>Router</span></div>
-<div class="results"></div></div></div>
+<label class="tog"><input type="checkbox" data-links> Show radio links</label>
+<div class="legend lines" data-linkkey hidden><span><i style="background:#8ff06d"></i>Strong</span><span><i style="background:#ffd25c"></i>Fair</span><span><i style="background:#ff7b6b"></i>Weak</span><span class="lcount"></span></div>
+<div class="results"></div></div>
+<aside class="detail g" data-detail hidden aria-label="Node details"></aside></div>
 
 </body></html>

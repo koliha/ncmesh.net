@@ -114,7 +114,27 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
 .mapctl .count{font-size:14px;opacity:.85;margin-top:4px}
 .results{max-height:40vh;overflow:auto;margin-top:6px}.results button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #ffffff14;color:var(--text);font:15px Outfit;padding:8px 2px;cursor:pointer}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:6px;opacity:.9}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
-.pop{font:14px/1.45 Outfit;min-width:200px}.pop b{font-size:16px;display:block}.pop .muted{font-size:12px}
+.pop{font:14px/1.45 Outfit;min-width:220px}.pop b{font-size:16px;display:block;overflow-wrap:anywhere}.pop .muted{font-size:12px}
+.nhead{display:flex;gap:10px;align-items:center;margin-bottom:6px}.nhead .body{min-width:0;flex:1}
+.badge{flex:none;min-width:40px;height:40px;padding:0 4px;border-radius:50%;color:#06210a;font:700 11px/40px Outfit;text-align:center;overflow:hidden;box-sizing:border-box}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.btns button,.btns a,.detail button.small{background:#ffffff14;color:var(--text);border:0;border-radius:999px;padding:6px 14px;font:500 13px Outfit;cursor:pointer;text-decoration:none}
+.btns .on{background:var(--green);color:#06210a}
+.tog{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;cursor:pointer}.tog input{width:18px;height:18px;accent-color:var(--green)}
+.legend.lines i{width:16px;height:3px;border-radius:2px;vertical-align:middle}.legend .lcount{flex-basis:100%;opacity:.8}
+.detail{position:absolute;z-index:460;top:12px;right:12px;bottom:12px;width:380px;max-width:calc(100% - 24px);overflow:auto;padding:16px 18px;font-size:14px;box-sizing:border-box;background:#0c1c24f2}
+.detail .x{position:sticky;top:0;float:right;background:#ffffff14;color:var(--text);border:0;border-radius:50%;width:34px;height:34px;font-size:15px;cursor:pointer;z-index:1}
+.detail .nhead b{font-size:18px}
+.detail section{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+.detail h3{margin:0 0 4px;font-weight:500;font-size:16px;color:var(--green2)}.detail p{margin:0 0 6px}
+.detail .muted{font-size:12.5px}.detail a{overflow-wrap:anywhere}
+.detail .item{padding:7px 0;border-top:1px solid #ffffff0d}.detail .item:first-of-type{border-top:0}
+.detail .path{font-size:13px;margin-top:3px;overflow-wrap:anywhere}.hop{opacity:.9}.hop.good{color:#8ff06d}.hop.fair{color:#ffd25c}.hop.weak{color:#ff7b6b}.hop.unk{color:#9fb3bb}
+.detail button.small{margin-top:6px}
+.chart{margin:8px 0 10px}.chart .cap{display:flex;justify-content:space-between;font-size:13px}.chart .cap b{color:var(--green2);font-weight:500}
+.chart svg{display:block;width:100%;height:58px;background:#ffffff08;border-radius:8px;margin-top:3px}
+.chart polyline{fill:none;stroke:var(--green2);stroke-width:2;vector-effect:non-scaling-stroke}
+.chart .axis{font-size:11px;opacity:.6;margin-top:2px}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0c1c24;color:var(--text)}
 .leaflet-container a.leaflet-popup-close-button{color:var(--text)}
 .leaflet-control-zoom a{background:#0c1c24!important;color:var(--text)!important;border-color:var(--line)!important}
@@ -151,5 +171,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .lead{font-size:18px}
  .mapbox{margin:0 10px 10px}
  .mapctl{width:auto;right:12px;padding:10px}
+ .detail{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:62%;border-radius:18px}
  .mapctl .results{max-height:30vh}
 }

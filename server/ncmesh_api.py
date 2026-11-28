@@ -5,7 +5,7 @@ Listens to our MQTT server (msh/US/#) as an ordinary client, decodes what it
 can with the public default key, and keeps a small SQLite database:
   nodes     latest name, hardware, role, setup and position per node (no
             position history)
-  messages  broadcast text on LongFast and NCMesh, kept 30 days
+  messages  broadcast text on LongFast, LongTurbo and NCMesh, kept 30 days
   hourly    packet counts for the status page, kept 8 days
   heard     which MQTT-linked radios uploaded each node's packets, 7 days
   links     radio-to-radio links seen directly, in neighbour reports and in
@@ -29,7 +29,7 @@ DB = os.environ.get('NCMESH_DB', '/var/lib/ncmesh/ncmesh.db')
 BANS = os.environ.get('NCMESH_BANS', '/var/lib/ncmesh/bans.json')
 LISTEN = ('127.0.0.1', int(os.environ.get('NCMESH_PORT', '8088')))
 BROKER = os.environ.get('NCMESH_BROKER', '127.0.0.1')
-CHANNELS = ('LongFast', 'NCMesh')            # message history is kept for these only
+CHANNELS = ('LongFast', 'LongTurbo', 'NCMesh')   # message history is kept for these only
 MSG_DAYS, NODE_DAYS, DETAIL_DAYS = 30, 30, 7
 BROADCAST = 0xFFFFFFFF
 KEY = bytes.fromhex('d4f1bb3a20290759f0bcffabcf4e6901')   # Meshtastic default key ("AQ==")
