@@ -369,7 +369,7 @@ def api_stats():
 def api_status():
     now = int(time.time())
     hours = q('select hour, packets, texts from hourly where hour>=? order by hour', (now // 3600 * 3600 - 47 * 3600,))
-    hw = q('select hw, count(*) from nodes where last_heard>=? and hw is not null group by hw order by 2 desc', (now - 7 * 86400,))
+    hw = q('select hw, count(*) from nodes where last_heard>=? and hw is not null and hw<>"UNSET" group by hw order by 2 desc', (now - 7 * 86400,))
     roles = q('select role, count(*) from nodes where last_heard>=? and role is not null group by role order by 2 desc', (now - 7 * 86400,))
     fw = collections.Counter('.'.join(r[0].split('.')[:3]) for r in
                              q("select fw from nodes where last_heard>=? and fw is not null and fw<>''", (now - 7 * 86400,)))
