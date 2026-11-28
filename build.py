@@ -3,7 +3,6 @@
 Run after editing anything in src/ or the page list, then commit the output."""
 import hashlib, html, os
 
-STAGE = '<div class="stage">Staging preview of the new NC Mesh site.</div>'
 DISCORD = 'https://discord.gg/AUjz5RGGVu'
 NAV = [('start/', 'Get started'), ('map/', 'Map'), ('messages/', 'Messages'), ('devices/', 'Radios'), ('status/', 'Status'), ('about/', 'About')]
 LEAFLET = ('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">'
@@ -54,7 +53,7 @@ def page(path, title, desc, layout, uses_map):
     full = title if title == 'NC Mesh' else title + ' · NC Mesh'
     doc = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#081318">
+<meta name="theme-color" content="#081318">
 <title>{html.escape(full)}</title><meta name="description" content="{html.escape(desc)}">
 <link rel="icon" href="{root}favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,7 +61,6 @@ def page(path, title, desc, layout, uses_map):
 {LEAFLET if uses_map else ''}<link rel="stylesheet" href="{root}assets/site.css?v={ver('assets/site.css')}">
 <script src="{root}assets/site.js?v={ver('assets/site.js')}" defer></script>
 </head><body class="{layout.replace('plain', 'inner').replace('toc', 'inner').replace('home', 'home').replace('map', 'mappage')}">
-{STAGE}
 {body}
 </body></html>
 '''

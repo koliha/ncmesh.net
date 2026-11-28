@@ -55,6 +55,12 @@
   }
   function num(n) { return n == null ? "–" : n.toLocaleString("en-US"); }
 
+  /* staging copy under /dev/: say so (the live site is the same files at the root) */
+  if (/^\/dev\//.test(location.pathname)) {
+    var st = el("div", "stage", "Staging preview of the NC Mesh site.");
+    document.body.insertBefore(st, document.body.firstChild);
+  }
+
   /* menu */
   $$(".menu").forEach(function (b) {
     var nav = document.getElementById(b.getAttribute("aria-controls"));
@@ -271,7 +277,15 @@
     var ctl = full ? $(".mapctl") : null, panel = full ? $("[data-detail]") : null;
     var linkBox = ctl ? $("[data-links]", ctl) : null, linkKey = $("[data-linkkey]");
     var pad = function () { return L.point(12, ctl ? ctl.offsetHeight + 24 : 12); };
-    var wanted = full ? new URLSearchParams(location.search).get("node") : null;
+    var qs = new URLSearchParams(location.search);
+    var wanted = full ? qs.get("node") : null;
+    if (full && !wanted && /^\d+$/.test(qs.get("node_id") || "")) {   // links to the old map used ?node_id=<decimal>
+      wanted = "!" + ("0000000" + (+qs.get("node_id")).toString(16)).slice(-8);
+    }
+    if (full && !wanted && qs.get("lat") && qs.get("lng")) {   // and ?lat=&lng=&zoom=
+      var lat = +qs.get("lat"), lng = ((+qs.get("lng") + 180) % 360 + 360) % 360 - 180;
+      if (isFinite(lat) && isFinite(lng)) map.setView([lat, lng], Math.min(17, Math.max(3, +qs.get("zoom") || 10)));
+    }
     function name(id) { var n = byId[id]; return n ? n.long || n.short || id : id; }
     function where(id) { var n = byId[id]; return n && n.lat != null ? [n.lat, n.lon] : null; }
     var narrow = function () { return window.innerWidth <= 1000; };
@@ -470,7 +484,8 @@
       });
     }
     if (linkBox) {
-      try { linkBox.checked = localStorage.getItem("ncmesh-links") === "1"; } catch (e) { /* storage blocked */ }
+      linkBox.checked = true;   // on unless this browser turned it off
+      try { if (localStorage.getItem("ncmesh-links") === "0") linkBox.checked = false; } catch (e) { /* storage blocked */ }
       if (linkKey) linkKey.hidden = !linkBox.checked;
       linkBox.addEventListener("change", function () {
         try { localStorage.setItem("ncmesh-links", linkBox.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }

@@ -1,10 +1,9 @@
 # ncmesh.net
 
-The NC Mesh website. Branch `rewrite` is the new site, staged at https://ncmesh.net/dev/ ; `main` is the site
-currently live. All paths are relative so the site works both under /dev/ and at the root.
-
-`assets/preview.js` is a placeholder data layer (sample messages, fixed status numbers) until the site's own
-service replaces it.
+The NC Mesh website. `main` is live at https://ncmesh.net/ (pulled every 8 hours by `ncmesh_pull.sh`);
+branch `rewrite` is staged at https://ncmesh.net/dev/ (`ncmesh_dev_pull.sh`). Work on `rewrite`, check it on
+/dev/, then fast-forward `main`. All paths are relative, so the same files work under /dev/ and at the root;
+site.js adds the staging banner only under /dev/.
 
 ## Layout
 
@@ -13,7 +12,9 @@ service replaces it.
 - `assets/site.css`, `assets/site.js` shared style and script (map, messages, numbers). Radio content is only
   ever inserted as text.
 - `server/ncmesh_api.py` the data service: an MQTT client of mqtt.ncmesh.net that keeps nodes (latest only),
-  LongFast/NCMesh messages (30 days) and hourly counts in SQLite, and answers `/api/nodes`, `/api/messages`,
-  `/api/stats`, `/api/status` on 127.0.0.1:8088 (systemd unit `server/ncmesh-api.service`).
+  LongFast/LongTurbo/NCMesh messages (30 days), hourly counts, and 7 days of heard-by, radio links, telemetry
+  and traceroutes in SQLite. It answers `/api/nodes`, `/api/messages`, `/api/stats`, `/api/status`,
+  `/api/links`, `/api/node` on 127.0.0.1:8088 (systemd unit `server/ncmesh-api.service`, which runs the live
+  checkout; restart it after pulling server changes).
 - `server/export_bans.sh` (root cron) publishes the ban list for the status page.
-- `server/seed_from_map.py` one-time seed of nodes from the old map.
+- `server/seed_from_map.py`, `server/seed_detail.py` one-time seeds from the old map (already run).
