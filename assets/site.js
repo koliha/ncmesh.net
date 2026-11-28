@@ -10,13 +10,24 @@
     RAK4631: "RAK WisBlock 4631", HELTEC_V3: "Heltec V3", HELTEC_V4: "Heltec V4", HELTEC_WSL_V3: "Heltec Wireless Stick Lite V3",
     T_ECHO: "LILYGO T-Echo", TRACKER_T1000_E: "Seeed T1000-E", STATION_G2: "Station G2", T_DECK: "LILYGO T-Deck",
     TBEAM: "LILYGO T-Beam", LILYGO_TBEAM_S3_CORE: "LILYGO T-Beam Supreme", SEEED_XIAO_S3: "Seeed XIAO ESP32-S3",
-    XIAO_NRF52_KIT: "Seeed XIAO nRF52 kit", HELTEC_MESH_NODE_T114: "Heltec Mesh Node T114", SEEED_SOLAR_NODE: "Seeed Solar Node",
+    XIAO_NRF52_KIT: "Seeed XIAO nRF52 kit", HELTEC_MESH_NODE_T114: "Heltec Mesh Node T114",
     HELTEC_MESH_POCKET: "Heltec MeshPocket", WISMESH_TAP: "RAK WisMesh Tap", THINKNODE_M1: "Elecrow ThinkNode M1",
     THINKNODE_M2: "Elecrow ThinkNode M2", HELTEC_VISION_MASTER_E213: "Heltec Vision Master E213",
     HELTEC_VISION_MASTER_E290: "Heltec Vision Master E290", HELTEC_WIRELESS_PAPER: "Heltec Wireless Paper",
     HELTEC_WIRELESS_TRACKER: "Heltec Wireless Tracker", NANO_G2_ULTRA: "Nano G2 Ultra", PORTDUINO: "Linux (Meshtasticd)",
     RAK11310: "RAK WisBlock 11310", TLORA_V2_1_1P6: "LILYGO T-LoRa V2.1", T_LORA_PAGER: "LILYGO T-LoRa Pager",
-    SENSECAP_INDICATOR: "SenseCAP Indicator", WIO_E5: "Seeed Wio-E5", MUZI_BASE: "Muzi Base", PRIVATE_HW: "Home-built"
+    SENSECAP_INDICATOR: "SenseCAP Indicator", WIO_E5: "Seeed Wio-E5", MUZI_BASE: "Muzi Base", PRIVATE_HW: "Home-built",
+    HELTEC_V4_R8: "Heltec V4 (R8)", HELTEC_V2_1: "Heltec V2.1", HELTEC_MESH_NODE_T096: "Heltec Mesh Node T096", HELTEC_MESH_SOLAR: "Heltec MeshSolar",
+    HELTEC_WIRELESS_TRACKER_V2: "Heltec Wireless Tracker V2", HELTEC_VISION_MASTER_T190: "Heltec Vision Master T190",
+    SEEED_SOLAR_NODE: "Seeed SenseCAP Solar Node", SEEED_WIO_TRACKER_L1: "Seeed Wio Tracker L1", SEEED_WIO_TRACKER_L1_EINK: "Seeed Wio Tracker L1 E-Ink",
+    SEEED_WIO_TRACKER_L2: "Seeed Wio Tracker L2", TRACKER_T1000_E_PRO: "Seeed T1000-E Pro",
+    WISMESH_TAG: "RAK WisMesh Tag", WISMESH_TAP_V2: "RAK WisMesh Tap V2", RAK3401: "RAK WisMesh 1W Booster", RAK3312: "RAK WisBlock 3312",
+    RAK11200: "RAK WisBlock 11200", RAK6421: "RAK WisMesh Pi HAT", THINKNODE_M3: "Elecrow ThinkNode M3", THINKNODE_M4: "Elecrow ThinkNode M4",
+    THINKNODE_M5: "Elecrow ThinkNode M5", THINKNODE_M6: "Elecrow ThinkNode M6", THINKNODE_M7: "Elecrow ThinkNode M7",
+    THINKNODE_M8: "Elecrow ThinkNode M8", THINKNODE_M9: "Elecrow ThinkNode M9", CROWPANEL: "Elecrow CrowPanel", MESHSTICK_1262: "Elecrow Meshstick",
+    T_DECK_PRO: "LILYGO T-Deck Pro", T_ECHO_PLUS: "LILYGO T-Echo Plus", T_ECHO_LITE: "LILYGO T-Echo Lite", T_ECHO_CARD: "LILYGO T-Echo Card",
+    TBEAM_1_WATT: "LILYGO T-Beam 1W", STATION_G3: "Station G3", NANO_G1: "Nano G1", M5STACK_C6L: "M5Stack Unit C6L",
+    RADIOMASTER_900_BANDIT_NANO: "RadioMaster Bandit Nano"
   };
   var ROLE = {
     CLIENT: "Client", CLIENT_MUTE: "Client Mute", CLIENT_BASE: "Client Base", CLIENT_HIDDEN: "Client Hidden",

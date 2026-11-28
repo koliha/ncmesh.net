@@ -1,27 +1,44 @@
 <!-- toc -->
-<a href="#pick">Pick by how you will use it</a><a href="#chips">Two kinds of radio</a><a href="#buy">Buy or build</a><a href="#flash">Firmware</a><a href="#place">Where to put it</a><a href="#here">What people here run</a>
+<a href="#pick">Our picks</a><a href="#wait">Worth waiting for</a><a href="#chips">Two kinds of radio</a><a href="#buy">Buy or build</a><a href="#flash">Firmware</a><a href="#place">Where to put it</a><a href="#here">What people here run</a>
 <!-- main -->
 <h1 class="cond">Radios</h1>
-<p class="lead">Any radio that runs Meshtastic joins NC Mesh. The right one depends on whether it rides in your pocket, sits on your desk, or lives on a roof.</p>
+<p class="lead">Any radio that runs Meshtastic joins NC Mesh. The right one depends on whether it rides in your pocket, sits on your desk, or lives on a roof. These are the radios we would point a friend to today.</p>
 
-<h2 class="cond" id="pick">Pick by how you will use it</h2>
+<h2 class="cond" id="pick">Our picks</h2>
+<p class="prose" style="font-weight:300">Prices are rough US prices as of November 2026. Tariffs have pushed many of them up, so shop around.</p>
 <div class="cards two">
-<div class="g"><h3>In your pocket</h3><p>Small, with a built-in battery that lasts days. Pairs with your phone over Bluetooth. Good first radios: the Seeed T1000-E (credit-card size, with GPS) and the LILYGO T-Echo (has a screen).</p></div>
-<div class="g"><h3>At home, on Wi-Fi</h3><p>Boards with Wi-Fi, like the Heltec V3 or V4, LILYGO T-Beam or Station G2, can link your home to our server without a phone. That one radio then carries the server&rsquo;s traffic to your other radios over the air.</p></div>
-<div class="g"><h3>Up high, on solar</h3><p>Low-power boards such as the RAK WisBlock 4631, Heltec T114 or a Seeed solar node run for days on a small panel and battery. A radio up high helps everyone around you.</p></div>
-<div class="g"><h3>With a keyboard</h3><p>The LILYGO T-Deck has a screen and a small keyboard, so you can send messages without a phone at all.</p></div>
+<div class="g"><h3>First radio, on a budget</h3><p>The <b>Heltec V4</b> (about $30) is the newest version of the most common radio on our map. It has a stronger transmitter, a solar input and a GPS socket. It comes as a bare board, so add a battery and a case. The older <b>Heltec V3</b> is still fine and even cheaper. Both have Wi-Fi, so either can become your home&rsquo;s link to our server later.</p></div>
+<div class="g"><h3>In your pocket</h3><p>Ready-made, with a battery that lasts days, paired with your phone. The <b>Seeed T1000-E</b> (about $40) is credit-card size, waterproof and has GPS. The <b>Seeed Wio Tracker L1 Pro</b> (about $45) adds a screen and a bigger battery. The <b>RAK WisMesh Pocket</b> (about $80) has a screen, GPS and a battery that runs for days. For a smaller tracker there is the <b>RAK WisMesh Tag</b> (about $45).</p></div>
+<div class="g"><h3>Up high, on solar</h3><p>A radio up high helps everyone around you. The <b>Seeed SenseCAP Solar Node</b> is the easy way in and a common sight here. It comes with the panel and case, and holds four 18650 cells. The P1 (about $70 to $100) needs your own cells. The P1-Pro (about $90 to $100) adds GPS and the batteries. The <b>RAK WisMesh Repeater Mini</b> (about $100 to $115) is a sealed box with its own panel and battery. For a tower or mountain site, the <b>RAK WisMesh Repeater</b> (about $310) has a 10-watt panel and a much bigger battery.</p></div>
+<div class="g"><h3>Build your own solar node</h3><p>Most home-built nodes here use a <b>RAK WisBlock 4631</b> starter kit (about $30 to $50) or a <b>Heltec T114</b> (about $35). Add a small 5&nbsp;V panel, a battery and a weatherproof box. Both use the low-power nRF52 chip, so they keep running through cloudy days. Our Discord&rsquo;s solar channel is full of builds to copy.</p></div>
+<div class="g"><h3>Without a phone</h3><p>These have their own screen and keyboard, and can show messages and a map without a phone: the <b>LILYGO T-Deck Plus</b> (about $75, with GPS and a battery), the <b>LILYGO T-Lora Pager</b> (about $110), and the <b>RAK WisMesh TAP V2</b> (about $120, touchscreen, US maps included). For the map, copy map tiles onto a microSD card.</p></div>
+<div class="g"><h3>Linking your home to our server</h3><p>Any Wi-Fi radio can do it; a <b>Heltec V4</b> is the cheap way. Ready-made gateways include the <b>RAK WisMesh Wi-Fi Gateway</b> (about $70), the <b>RAK WisMesh Ethernet Gateway</b> (about $115, can run on PoE) and the <b>Elecrow ThinkNode M7</b> (about $60, PoE). For a serious fixed station, the <b>Station G3</b> (about $140 to $160) replaces the discontinued Station G2 that many of our older sites run.</p></div>
+</div>
+
+<h2 class="cond" id="wait">Worth waiting for</h2>
+<div class="prose">
+<p>Some of the newest radios, such as the <b>Seeed SenseCAP MeshTracker X1</b> and the <b>Seeed Wio Tracker L2 Pro</b>, need Meshtastic 2.8, which is still in testing. Unless you like testing firmware, wait until 2.8 is a stable release before you buy one.</p>
+<p>Skip old radios built on the SX1276 chip: early T-Beams, the Heltec V2 and the T-LoRa V2.1. They still work but hear less than any current radio. Everything recommended on this page uses a newer SX1262 or LR11xx chip.</p>
 </div>
 
 <h2 class="cond" id="chips">Two kinds of radio</h2>
 <div class="prose">
-<p><b>nRF52 radios</b> (RAK WisBlock, T-Echo, T1000-E, T114 and others) sip power. They are the pick for anything on a battery or a solar panel. They have no Wi-Fi.</p>
-<p><b>ESP32 radios</b> (Heltec V3 and V4, T-Beam, Station G2, T-Deck and others) use more power but have Wi-Fi, so one makes a good home link to our server. Most can use Wi-Fi or Bluetooth, not both at once.</p>
+<p><b>nRF52 radios</b> sip power: RAK WisBlock 4631, Heltec T114, Seeed T1000-E, Wio Tracker L1, the Seeed solar nodes, RAK WisMesh Pocket and others. They are the pick for anything on a battery or a solar panel. They have no Wi-Fi.</p>
+<p><b>ESP32 radios</b> use more power but have Wi-Fi, so one makes a good home link to our server: Heltec V3 and V4, T-Beam, T-Deck, Station G2 and G3 and others. Most can use Wi-Fi or Bluetooth, not both at once.</p>
 </div>
 
 <h2 class="cond" id="buy">Buy or build</h2>
 <div class="prose">
-<p>A ready-made pocket radio costs about $70. If you can solder or just plug boards together, you can build one for about $35. A finished solar node with case, panel and battery runs $100 to $200.</p>
-<p>Many people around here buy from the makers&rsquo; own stores, Amazon, Etsy or eBay; the cases on Etsy and eBay are often 3D printed by other hobbyists. Before you buy, check that the radio is the 915 MHz (US) version, not 868 or 433 MHz.</p>
+<p>Rough prices:</p>
+<ul>
+<li>A bare board: $25 to $35.</li>
+<li>A ready-made pocket radio: $40 to $80.</li>
+<li>A handheld with a keyboard: $75 to $120.</li>
+<li>A ready-made solar node: about $70 to $115.</li>
+<li>A tower-grade repeater: about $300.</li>
+<li>A home-built solar node: usually $60 to $100, all in.</li>
+</ul>
+<p>People around here buy from the makers&rsquo; own stores (Seeed, RAK, Heltec, LILYGO, Elecrow), US-stocked sellers such as Rokland, and Amazon. Cases often come from Etsy and eBay, where other hobbyists 3D print them, or from Muzi. Before you buy, check that the radio is the <b>915 MHz (US)</b> version, not 868 or 433 MHz.</p>
 <p>The official <a href="https://meshtastic.org/docs/hardware/devices/">Meshtastic device list</a> covers every supported radio. Our Discord&rsquo;s hardware, solar, antennas and enclosures channels are full of builds and advice.</p>
 </div>
 
@@ -34,6 +51,7 @@
 <h2 class="cond" id="place">Where to put it</h2>
 <div class="prose">
 <p>Height beats a bigger antenna. A radio in an upstairs window, an attic or on a roof vent pipe will reach far more than the same radio on a desk. In our hills, a high-gain antenna close to the ground can even make things worse.</p>
+<p>The antenna that comes in the box is often the weakest part. A good 915 MHz whip costs $12 to $15 and is the cheapest upgrade there is. Outside, a 3 to 6 dBi fiberglass antenna up high is plenty for most sites.</p>
 <p>Once a radio is up high and outside, look at the <a href="../about/#roles">roles</a>: a well-placed home radio can be Client Base, and only true tower or mountain sites should be Routers.</p>
 </div>
 
