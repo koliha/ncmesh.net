@@ -40,7 +40,7 @@
       <div class="vi-tbl"><table class="tbl rsp" id="mq-bans"></table></div></div>
     <div class="card g"><h2>Block an address</h2>
       <form class="mq-form" data-act="block"><input name="ip" placeholder="IP address" required aria-label="IP address"><select name="hours" aria-label="For"><option value="1">1 hour</option><option value="6">6 hours</option><option value="24" selected>1 day</option><option value="168">1 week</option><option value="720">30 days</option><option value="8760">1 year</option></select><input name="reason" placeholder="Reason" required aria-label="Reason"><button class="btn on" type="submit">Block</button></form>
-      <p class="muted vi-note">Firewalled from the MQTT ports until it expires. Addresses with 10 bad logins or refused publishes in 15 minutes are blocked for a day automatically; one you remove gets a fresh count. This server and LAN addresses can't be blocked. Shared addresses (Starlink, phone carriers) can block bystanders: keep blocks short.</p>
+      <p class="muted vi-note">Firewalled from the MQTT ports until it expires. Addresses with 10 bad logins or refused publishes in 30 minutes are blocked for a day automatically; one you remove gets a fresh count. This server and LAN addresses can't be blocked. Shared addresses (Starlink, phone carriers) can block bystanders: keep blocks short.</p>
       <div class="vi-tbl"><table class="tbl rsp" id="mq-blocks"></table></div></div>
   </div>
   <div class="card g"><h2>Refused <span class="muted">last 24 hours</span><button class="btn" id="mq-refresh" type="button">Refresh</button></h2>
