@@ -107,21 +107,34 @@ class Collector:
                        'snr=case when excluded.last>=last then excluded.snr else snr end, last=max(last, excluded.last), '
                        'kinds=kinds|excluded.kinds', (a, b, snr, now, kind))
 
-    def path_links(self, path, snrs, now):
-        # snrs[i] is how well path[i+1] heard path[i], in quarter dB. -128 means unknown, and 0 is
-        # what a radio records when the packet reached it over MQTT, not the air: skip both.
-        for i in range(min(len(path) - 1, len(snrs))):
-            if snrs[i] not in (0, -128): self.link(path[i], path[i + 1], snrs[i] / 4, TRACE, now)
+    def hop(self, a, b, raw):
+        """One traceroute hop, a heard by b: dB, 'mqtt' when it crossed MQTT, 'mqtt?' when it probably did, None if unknown.
+        raw is in quarter dB; -128 means unknown. Radios on firmware 2.6 and later record 0 for a packet that reached them
+        over MQTT. Older ones (2.5 and before) keep the uploading gateway's reading instead, so a hop into an old MQTT
+        gateway that has never heard a directly, or had it as a neighbour, most likely crossed MQTT."""
+        if raw == -128 or a == UNKNOWN_HOP or b == UNKNOWN_HOP: return None
+        if raw == 0: return 'mqtt'
+        r = self.c.execute('select fw, gateway_time from nodes where id=?', (b,)).fetchone()
+        if r and r[1] and r[0]:
+            try: old = tuple(int(x) for x in r[0].split('.')[:2]) < (2, 6)
+            except ValueError: old = False
+            if old:
+                k = self.c.execute('select kinds from links where a=? and b=?', (a, b)).fetchone()
+                if not (k and k[0] & (DIRECT | NEIGHBOUR)): return 'mqtt?'
+        return raw / 4
 
     def trace(self, src, to, pkt, want, route, snr_towards, route_back, snr_back, now):
+        def walk(path, snrs):   # snrs[i] is how path[i+1] heard path[i]; hops over the air become links
+            hops = [self.hop(path[i], path[i + 1], snrs[i]) for i in range(min(len(path) - 1, len(snrs)))]
+            for i, h in enumerate(hops):
+                if isinstance(h, float): self.link(path[i], path[i + 1], h, TRACE, now)
+            return hops
         if want:   # a request still on its way out: requester, then the relays so far
-            self.path_links([src] + list(route), snr_towards, now); return
+            walk([src] + list(route), snr_towards); return
         fwd = [to] + list(route) + [src]   # a reply from src to the requester `to`
         back = [src] + list(route_back)
         if len(snr_back) > len(route_back): back.append(to)
-        self.path_links(fwd, snr_towards, now); self.path_links(back, snr_back, now)
-        q = lambda s: [None if x in (0, -128) else x / 4 for x in s]
-        fj, bj = json.dumps([fwd, q(snr_towards)]), json.dumps([back, q(snr_back)])
+        fj, bj = json.dumps([fwd, walk(fwd, snr_towards)]), json.dumps([back, walk(back, snr_back)])
         self.c.execute('insert into traces(src, pkt, req, rx, fwd, back) values(?,?,?,?,?,?) '
                        'on conflict(src, pkt) do update set fwd=excluded.fwd, back=excluded.back '
                        'where length(excluded.back) > length(back)', (src, pkt, to, now, fj, bj))

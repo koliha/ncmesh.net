@@ -496,7 +496,13 @@
           if (path.length < 2) return;
           var p = el("div", "path"); p.appendChild(el("span", "muted", leg[0] + ": "));
           path.forEach(function (id, i) {
-            if (i) p.appendChild(el("span", "hop " + snrClass(snr[i - 1]), snr[i - 1] != null ? " → " + Math.round(snr[i - 1]) + " dB → " : " → "));
+            var h = snr[i - 1], hs;
+            if (i && typeof h === "string") {   // crossed MQTT ("mqtt?": probably; an old relay keeps the uploader's reading)
+              hs = el("span", "hop unk", " → " + (h === "mqtt" ? "MQTT" : "MQTT?") + " → ");
+              hs.title = h === "mqtt" ? "This hop went over the internet (MQTT), not the air."
+                : "Probably MQTT: this relay's firmware (before 2.6) keeps the uploading gateway's signal reading on packets it gets over MQTT, and it has never heard the previous radio directly.";
+              p.appendChild(hs);
+            } else if (i) p.appendChild(el("span", "hop " + snrClass(h), h != null ? " → " + Math.round(h) + " dB → " : " → "));
             p.appendChild(nodeLink(id, d.names));
           });
           r.appendChild(p);
