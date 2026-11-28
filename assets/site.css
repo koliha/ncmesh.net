@@ -202,6 +202,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .home .hero{background:none}
  .home .air{position:relative;top:auto;right:auto;bottom:auto;order:3;width:auto;height:430px;margin:14px 16px 0;z-index:450}
  .home .nums{margin-top:14px}
+}
+/* tablets and narrow windows: a shorter, wider slice, NC raised to sit above the feed */
+@media(min-width:601px) and (max-width:1000px){
+ .heromap,.shade{height:clamp(520px,64vw,620px)}
+ .heromap img{object-position:50% 80%}
  .gwrap{grid-template-columns:minmax(0,1fr);gap:0;padding:24px 16px 0}.wrap{padding:24px 16px 0}
  .toc{position:static;margin-bottom:14px}
  .set td:first-child{white-space:normal}
