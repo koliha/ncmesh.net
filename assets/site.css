@@ -38,3 +38,25 @@ h1{font-size:clamp(54px,7.4vw,118px);line-height:.88}.pitch p{font-size:21px;fon
 @media(max-width:1000px){.hero{height:auto;min-height:0;overflow:visible}#map,.shade{height:640px}.pitch{position:relative;transform:none;left:0;top:0;padding:150px 20px 0;min-height:640px}.air{position:static;width:auto;height:440px;margin:14px 16px 0}.nums{margin-top:14px}}
 
 .stage{background:#6fdc4b;color:#06210a;text-align:center;font-size:13px;font-weight:500;padding:3px 8px;position:relative;z-index:600}
+
+/* inner pages (guide) */
+.page header.bar{position:sticky;top:14px;margin:14px 16px 0;z-index:500}
+.gwrap{max-width:1180px;margin:0 auto;padding:40px 20px 0;display:grid;grid-template-columns:230px 1fr;gap:40px}
+.toc{position:sticky;top:96px;align-self:start;padding:18px}
+.toc b{display:block;font-weight:500;margin:0 0 8px}.toc a{display:block;color:inherit;opacity:.8;text-decoration:none;padding:5px 0;font-size:15px}.toc a:hover{opacity:1;color:#8ff06d}
+.guide h1{font-size:clamp(44px,6vw,84px);line-height:.92;margin:0 0 14px}
+.guide .lead{font-size:20px;font-weight:300;max-width:720px;margin:0 0 26px}
+.guide h2{margin:54px 0 10px}.guide h3{font-weight:500;font-size:22px;margin:30px 0 10px}
+.guide p,.guide li{font-weight:300;font-size:17px;line-height:1.6;max-width:760px}
+.guide code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;border-radius:6px;padding:1px 6px;font-size:.92em}
+.note{border-left:3px solid #6fdc4b;padding:12px 16px;margin:16px 0;max-width:760px}.note.warn{border-color:#ffb547}
+.draft{background:#ffb5471a;border:1px dashed #ffb547;border-radius:12px;padding:2px 8px;font-size:13px;color:#ffd08a;white-space:nowrap}
+.set{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:16px}
+.set th,.set td{text-align:left;padding:10px 12px;border-bottom:1px solid #ffffff17;vertical-align:top}
+.set th{font-weight:500;font-size:13px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.set td:first-child{font-weight:500;white-space:nowrap}.set td:nth-child(2){color:#8ff06d;font-weight:500}.set td:last-child{font-weight:300;opacity:.9}
+.link{display:block;word-break:break-all;padding:14px 16px;margin:10px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+.fix{margin:10px 0;padding:0}.fix summary{cursor:pointer;padding:14px 18px;font-weight:500;font-size:17px;list-style:none}.fix summary:before{content:"+ ";color:#6fdc4b}.fix[open] summary:before{content:"– "}
+.fix div{padding:0 18px 12px}
+@media(max-width:1000px){.gwrap{grid-template-columns:1fr;gap:0}.toc{position:static;margin-bottom:10px}.set td:first-child{white-space:normal}
+ .set,.set tbody,.set tr,.set td{display:block}.set thead{display:none}.set tr{padding:8px 0;border-bottom:1px solid #ffffff17}.set td{border:0;padding:3px 0}}
