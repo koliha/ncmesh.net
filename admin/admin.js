@@ -17,7 +17,7 @@
   var mb = function (n) { return n == null ? "–" : n >= 1024 ? (n / 1024).toFixed(1) + " GB" : n + " MB"; };
   var pill = function (cls, t) { return '<span class="pill ' + cls + '">' + esc(t) + "</span>"; };
   var kv = function (rows) { return '<dl class="kv">' + rows.filter(Boolean).map(function (r) { return "<dt>" + r[0] + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>"; };
-  var bar = function (pct, color) { return '<div class="bar"><i style="width:' + Math.min(100, Math.max(0, pct || 0)) + "%" + (color ? ";background:" + color : "") + '"></i></div>'; };
+  var bar = function (pct, color) { return '<div class="meter"><i style="width:' + Math.min(100, Math.max(0, pct || 0)) + "%" + (color ? ";background:" + color : "") + '"></i></div>'; };
   var PAGE = {home: "Home", start: "Get started", map: "Map", messages: "Messages", devices: "Radios", meshcore: "MeshCore", status: "Status", about: "About"};
   var client = function (ua) {
     return /iPhone|iPad/i.test(ua) ? "iPhone/iPad" : /Android/i.test(ua) ? "Android" : /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" :

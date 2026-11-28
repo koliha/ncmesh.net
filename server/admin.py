@@ -135,7 +135,8 @@ def _checks(broker, last_packet):
         return age < 900, 'last packet %s ago' % _dur(age) if last_packet else 'no packets yet'
     def cloudflare():
         st, h, _ = get('https://ncmesh.net/api/stats')
-        return st == 200 and 'cf-ray' in {k.lower() for k in h}, 'ncmesh.net answered %s through Cloudflare (%s)' % (st, h.get('CF-Ray') or h.get('cf-ray') or 'no CF-Ray')
+        ray = {k.lower(): v for k, v in h.items()}.get('cf-ray')
+        return st == 200 and bool(ray), 'ncmesh.net answered %s through Cloudflare (ray %s)' % (st, ray or 'missing')
     def esri():
         ts = tile_store()
         if not ts['last']: return True, 'no fetches this month yet; %s tiles stored' % format(ts['tiles'], ',')
