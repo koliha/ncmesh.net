@@ -20,14 +20,15 @@
 <main class="adm">
 <section data-view="online" hidden>
   <div class="ol-bar"><label>Period <select id="ol-hours" aria-label="Period"></select></label>
+    <label>Show <select id="ol-kind" aria-label="Show"><option value="">web and MQTT</option><option value="web">web only</option><option value="mqtt">MQTT only</option></select></label>
     <input id="ol-q" type="search" placeholder="Search IP, DNS or owner" aria-label="Search visitors"></div>
   <div class="card g"><h2>Visitors by day <span class="muted">last 30 days, by device</span></h2><div id="dv-chart" class="muted">Loading…</div></div>
   <div class="card g"><h2>Visitors <span class="muted" id="vi-count"></span><button class="btn" id="vi-refresh" type="button">Refresh</button></h2>
     <div id="vi-map" class="vi-map"></div>
-    <div class="legend vi-key"><span><i style="background:#8ff06d"></i>on the site now</span><span><i style="background:#8794a3"></i>not heard from in 10 minutes</span><span>bigger: more browsers</span></div>
+    <div class="legend vi-key"><span><i style="background:#8ff06d"></i>web</span><span><i style="background:#5cc8ff"></i>MQTT</span><span><i style="background:#b98cff"></i>both</span><span><i style="background:#8794a3"></i>not heard from in 10 minutes</span><span>bigger: more browsers and connections</span></div>
     <div class="vi-tbl"><table class="tbl" id="vi-tbl"></table></div>
     <div class="pager" id="vi-pager" hidden></div>
-    <p class="muted vi-note">Click an address for its timeline. Background: time open in a tab that wasn't in front. Public addresses only; the LAN isn't logged. Page time is kept 30 days.</p>
+    <p class="muted vi-note">Click an address for its timeline. Background: time open in a tab that wasn't in front. MQTT: connections to mqtt.ncmesh.net, with the radio when its client id names one. Public addresses only; the LAN isn't logged. Kept 30 days.</p>
     <p class="muted vi-note" id="vi-note"></p></div>
 </section>
 <section data-view="system" hidden>

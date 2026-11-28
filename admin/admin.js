@@ -42,10 +42,17 @@
     var sel = $("#ol-hours");
     sel.innerHTML = PERIODS.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === 24 ? " selected" : "") + ">" + p[1] + "</option>"; }).join("");
     var hours = function () { return sel.value; };
+    var radiosOf = function (x) { return (x.mqtt && x.mqtt.length ? x.mqtt : (pt.ips[x.ip] || {}).radios) || []; };
+    var isWeb = function (x) { return !!(x.browsers || ((pt.ips[x.ip] || {}).browsers_seen) || Object.keys((pt.ips[x.ip] || {pages: {}}).pages).length); };
+    var isMqtt = function (x) { return radiosOf(x).length > 0; };
+    var radioName = function (r) { return r.name ? (r.name[1] || r.name[0]) + (r.name[0] && r.name[1] ? " (" + r.name[0] + ")" : "") : r.node || (r.client || "unknown client"); };
     var match = function (x) {
+      var kind = $("#ol-kind").value;
+      if (kind === "web" && !isWeb(x)) return false;
+      if (kind === "mqtt" && !isMqtt(x)) return false;
       var q = ($("#ol-q").value || "").trim().toLowerCase();
       if (!q) return true;
-      var hay = [x.ip, x.dns, x.owner, x.via, x.geo && x.geo.place].filter(Boolean).join(" ").toLowerCase();
+      var hay = [x.ip, x.dns, x.owner, x.via, x.geo && x.geo.place].concat(radiosOf(x).map(function (r) { return radioName(r) + " " + (r.client || ""); })).filter(Boolean).join(" ").toLowerCase();
       return q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
     };
     var total = function (p) { return p ? Object.keys(p.pages).reduce(function (a, k) { return a + p.pages[k].front; }, 0) : 0; };
@@ -54,15 +61,15 @@
       vdata.forEach(function (x) { here[x.ip] = 1; });
       var away = Object.keys(pt.ips).filter(function (ip) { return !here[ip]; }).map(function (ip) {
         var x = pt.ips[ip];
-        return {ip: ip, dns: x.dns, owner: x.owner, via: null, geo: x.geo, browsers: 0, ua: x.ua || "", ts: x.last, away: t - x.last > GREY};
+        return {ip: ip, dns: x.dns, owner: x.owner, via: null, geo: x.geo, browsers: 0, mqtt: [], ua: x.ua || "", ts: x.last, away: t - x.last > GREY};
       });
       return vdata.concat(away).filter(match);
     }
-    var COLS = [["ip", "IP <span class=\"muted\">/ DNS</span>"], ["owner", "Owner (whois)"], ["place", "Location"], ["browsers", "Browsers"],
-      ["time", "On site"], ["pages", "Pages"], ["client", "Client"], ["ts", "Seen"]];
+    var COLS = [["ip", "IP <span class=\"muted\">/ DNS</span>"], ["owner", "Owner (whois)"], ["place", "Location"], ["browsers", "Web"],
+      ["mqtt", "MQTT"], ["time", "On site"], ["pages", "Pages"], ["client", "Client"], ["ts", "Seen"]];
     var sortVal = {ip: function (x) { return x.ip; }, owner: function (x) { return (x.owner || "").toLowerCase(); },
       place: function (x) { return (x.geo && x.geo.place || "").toLowerCase(); }, browsers: function (x) { return x.browsers || (pt.ips[x.ip] || {}).browsers_seen || 0; },
-      time: function (x) { return total(pt.ips[x.ip]); }, pages: function (x) { return Object.keys((pt.ips[x.ip] || {pages: {}}).pages).length; },
+      time: function (x) { return total(pt.ips[x.ip]); }, mqtt: function (x) { return radiosOf(x).length; }, pages: function (x) { return Object.keys((pt.ips[x.ip] || {pages: {}}).pages).length; },
       client: function (x) { return client(x.ua).toLowerCase(); }, ts: function (x) { return x.ts; }};
     function pagesOf(ip) {
       var p = pt.ips[ip]; if (!p) return "";
@@ -72,7 +79,7 @@
     function detailRow() {
       if (!ptDet) return '<tr class="vi-detail"><td colspan="' + COLS.length + '" class="muted">Loading…</td></tr>';
       var p = ptDet.ips[0];
-      if (!p) return '<tr class="vi-detail"><td colspan="' + COLS.length + '" class="muted">No page time logged in this period.</td></tr>';
+      if (!p) return '<tr class="vi-detail"><td colspan="' + COLS.length + '" class="muted">Nothing logged for this address in this period.</td></tr>';
       var chips = Object.keys(p.pages).map(function (k) {
         var x = p.pages[k];
         return "<span><b>" + esc(PAGE[k] || k) + "</b> " + hm(x.front) + (x.background ? ' <span class="muted">+' + hm(x.background) + " bg</span>" : "") + "</span>";
@@ -81,7 +88,13 @@
         return "<tr" + (r.background ? ' class="muted"' : "") + '><td class="mono">' + esc(when(r.start_ts)) + '</td><td class="mono">' + hm(r.end_ts - r.start_ts) +
           "</td><td>" + esc(PAGE[r.page] || r.page) + (r.background ? " (background)" : "") + "</td><td>" + esc(client(r.ua)) + '</td><td class="muted">' + esc((r.vid || "").slice(0, 8)) + "</td></tr>";
       }).join("");
-      return '<tr class="vi-detail"><td colspan="' + COLS.length + '"><div class="vi-chips">' + chips + '</div><table class="tbl vi-timeline"><tr><th>From</th><th>For</th><th>Page</th><th>Client</th><th>Browser</th></tr>' + tl + "</table></td></tr>";
+      var ss = (ptDet.sessions || []).map(function (r) {
+        return '<tr><td class="mono">' + esc(when(r.start_ts)) + '</td><td class="mono">' + hm(r.end_ts - r.start_ts) + "</td><td>" + esc(radioName(r)) +
+          '</td><td class="muted" style="overflow-wrap:anywhere">' + esc(r.client || "") + "</td></tr>";
+      }).join("");
+      return '<tr class="vi-detail"><td colspan="' + COLS.length + '"><div class="vi-chips">' + chips + "</div>" +
+        (tl ? '<table class="tbl vi-timeline"><tr><th>From</th><th>For</th><th>Page</th><th>Client</th><th>Browser</th></tr>' + tl + "</table>" : "") +
+        (ss ? '<table class="tbl vi-timeline" style="margin-top:8px"><tr><th>MQTT from</th><th>For</th><th>Radio</th><th>Client id</th></tr>' + ss + "</table>" : "") + "</td></tr>";
     }
     function render() {
       var all = rows();
@@ -96,11 +109,13 @@
           '<td data-l="IP" class="mono">' + esc(x.ip) + (x.dns ? "<small>" + esc(x.dns) + "</small>" : x.dns === null ? '<small class="muted">looking up…</small>' : "") + "</td>" +
           '<td data-l="Owner">' + (x.owner ? esc(x.owner) + (x.via ? "<small>via " + esc(x.via) + "</small>" : "") : x.owner === null ? '<span class="muted">looking up…</span>' : "–") + "</td>" +
           '<td data-l="Location">' + esc(x.geo && x.geo.place || "–") + "</td>" +
-          '<td data-l="Browsers" class="mono">' + num(b) + (x.page ? "<small>now on " + esc(PAGE[x.page] || x.page) + "</small>" : "") + "</td>" +
+          '<td data-l="Web" class="mono">' + (b ? num(b) + (b === 1 ? " browser" : " browsers") : "–") + (x.page ? "<small>now on " + esc(PAGE[x.page] || x.page) + "</small>" : "") + "</td>" +
+          '<td data-l="MQTT">' + (radiosOf(x).length ? radiosOf(x).slice(0, 4).map(function (r) { return esc(radioName(r)); }).join("<br>") + (radiosOf(x).length > 4 ? '<small>+' + (radiosOf(x).length - 4) + " more</small>" : "") +
+            (p && p.mqtt_secs ? "<small>" + hm(p.mqtt_secs) + " connected</small>" : "") : "–") + "</td>" +
           '<td data-l="On site" class="mono">' + (p ? hm(total(p)) : "–") + "</td>" +
           '<td data-l="Pages"><small style="opacity:.85">' + esc(pagesOf(x.ip) || "–") + "</small></td>" +
           '<td data-l="Client">' + esc(client(x.ua)) + "</td>" +
-          '<td data-l="Seen" class="mono">' + (x.browsers ? "now" : esc(ago(x.ts))) + "</td></tr>";
+          '<td data-l="Seen" class="mono">' + (x.browsers || (x.mqtt && x.mqtt.length) ? "now" : esc(ago(x.ts))) + "</td></tr>";
         return row + (ptIp === x.ip ? detailRow() : "");
       }).join("");
       var tbl = $("#vi-tbl"); tbl.className = "tbl rsp"; tbl.innerHTML = head + "<tbody>" + (body || '<tr><td colspan="' + COLS.length + '" class="muted">Nobody in this period.</td></tr>') + "</tbody>";
@@ -122,9 +137,11 @@
       (all || rows()).forEach(function (x) {
         var g = x.geo; if (!g || g.lat == null) return;
         pts.push([g.lat, g.lon]);
-        L.circleMarker([g.lat, g.lon], {radius: x.away ? 4 : 5 + Math.min(8, x.browsers || 0), weight: 1, color: "#fff",
-          fillColor: x.away ? "#8794a3" : "#8ff06d", fillOpacity: x.away ? .5 : .85})
-          .bindTooltip(esc(x.owner || x.ip) + "<br>" + esc(x.ip) + (x.dns ? "<br>" + esc(x.dns) : "") + "<br>" + esc(g.place || ""))
+        var web = isWeb(x), mq = isMqtt(x), n = (x.browsers || 0) + ((x.mqtt || []).length);
+        L.circleMarker([g.lat, g.lon], {radius: x.away ? 4 : 5 + Math.min(8, n), weight: 1, color: "#fff",
+          fillColor: x.away ? "#8794a3" : web && mq ? "#b98cff" : mq ? "#5cc8ff" : "#8ff06d", fillOpacity: x.away ? .5 : .85})
+          .bindTooltip(esc(x.owner || x.ip) + "<br>" + esc(x.ip) + (x.dns ? "<br>" + esc(x.dns) : "") + "<br>" + esc(g.place || "") +
+            (mq ? "<br>MQTT: " + radiosOf(x).slice(0, 6).map(function (r) { return esc(radioName(r)); }).join(", ") : ""))
           .on("click", function () { ptIp = x.ip; loadDetail(); }).addTo(vlayer);
       });
       if (pts.length && !fitted) { vmap.fitBounds(pts, {maxZoom: 6, padding: [20, 20]}); fitted = true; }
@@ -132,7 +149,7 @@
     function loadVisitors() {
       return get("visitors").then(function (d) {
         vdata = d.visitors;
-        $("#vi-count").textContent = vdata.length + " here now · as of " + new Date(d.server_time * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"});
+        $("#vi-count").textContent = vdata.length + " here now (" + d.web + " web · " + d.mqtt + " MQTT) · as of " + new Date(d.server_time * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"});
         $("#vi-note").textContent = (d.geo_ready ? "" : "GeoIP database loading… ") + d.attribution;
         render();
       }).catch(function (e) { $("#vi-count").textContent = "unavailable (" + e.message + ")"; });
@@ -176,6 +193,7 @@
     $("#vi-pager").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-p]"); if (b) { vpage += +b.getAttribute("data-p"); render(); } });
     $("#vi-refresh").addEventListener("click", function () { loadVisitors(); loadPages(); loadDevices(); });
     sel.addEventListener("change", function () { vpage = 1; fitted = false; loadPages(); loadDetail(); });
+    $("#ol-kind").addEventListener("change", function () { vpage = 1; render(); });
     var qT; $("#ol-q").addEventListener("input", function () { clearTimeout(qT); qT = setTimeout(function () { vpage = 1; render(); }, 200); });
     return {
       show: function () {

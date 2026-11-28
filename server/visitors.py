@@ -11,8 +11,13 @@ the admin's LAN check never uses it.
 
 Location: DB-IP's free "IP to City Lite" database (CC BY 4.0, https://db-ip.com), read locally so visitor addresses
 never go to a lookup service; downloaded to /var/lib/ncmesh on first use and refreshed monthly. Reverse DNS and whois
-(the system `whois` tool) run in the background and are kept in ip_info for a week."""
-import functools, gzip, ipaddress, os, re, socket, sqlite3, subprocess, threading, time, urllib.request
+(the system `whois` tool) run in the background and are kept in ip_info for a week.
+
+MQTT: who is connected to our broker comes from /var/lib/ncmesh/mqtt_clients.json (root's minute export,
+server/export_mqtt_clients.py: address, port, client id, connected since). The service samples it every minute into
+mqtt_sessions (address, client id, the radio's node id when the client id has one, start, end), kept PAGE_DAYS, and the
+addresses get the same location, whois and reverse DNS as web visitors."""
+import functools, gzip, ipaddress, json, os, re, socket, sqlite3, subprocess, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
@@ -26,6 +31,8 @@ MAX = 5000               # browsers remembered at most
 PAGE_DAYS = 30           # page time kept
 LOOKUP_KEEP = 7 * 86400  # whois and reverse DNS redone after a week
 REPORT_LOOKUPS = 40      # lookups one report may start
+MQTT_FILE = os.path.join(DATA, 'mqtt_clients.json')
+NODE_ID = re.compile(r'!([0-9a-f]{8})', re.I)
 PAGES = {'home', 'start', 'map', 'messages', 'devices', 'meshcore', 'status', 'about'}
 
 CLOUDFLARE = [ipaddress.ip_network(n) for n in (
@@ -40,6 +47,9 @@ create table if not exists page_visits(id integer primary key, ip text, vid text
 create index if not exists page_visits_end on page_visits(end_ts);
 create index if not exists page_visits_ip on page_visits(ip, end_ts);
 create table if not exists ip_info(ip text primary key, owner text, via text, owner_ts real, dns text, dns_ts real);
+create table if not exists mqtt_sessions(id integer primary key, ip text, client text, node text, start_ts real, end_ts real);
+create index if not exists mqtt_sessions_end on mqtt_sessions(end_ts);
+create index if not exists mqtt_sessions_ip on mqtt_sessions(ip, end_ts);
 '''
 
 _lock = threading.Lock()
@@ -125,7 +135,8 @@ def flush():
 def prune():
     c = db()
     c.execute('delete from page_visits where end_ts < ?', (time.time() - PAGE_DAYS * 86400,))
-    c.execute('delete from ip_info where ip not in (select distinct ip from page_visits) and coalesce(owner_ts, dns_ts, 0) < ?',
+    c.execute('delete from mqtt_sessions where end_ts < ?', (time.time() - PAGE_DAYS * 86400,))
+    c.execute('delete from ip_info where ip not in (select ip from page_visits union select ip from mqtt_sessions) and coalesce(owner_ts, dns_ts, 0) < ?',
               (time.time() - LOOKUP_KEEP,))
 
 def start():
@@ -133,9 +144,13 @@ def start():
     for r in db().execute('select * from ip_info'):
         if r['owner_ts']: _whois[r['ip']] = ({'owner': r['owner'] or '', 'via': r['via'] or ''}, r['owner_ts'])
         if r['dns_ts']: _rdns[r['ip']] = (r['dns'] or '', r['dns_ts'])
+    for r in db().execute('select id, ip, client, end_ts from mqtt_sessions where end_ts > ?', (time.time() - 180,)):
+        _mqtt_open[(r['ip'], r['client'] or '')] = {'id': r['id'], 'last': r['end_ts']}   # sessions still running across a restart
     def loop():
         n = 0
         while True:
+            try: mqtt_sample()
+            except Exception as e: print('visitors: mqtt sample failed: %r' % e, flush=True)
             time.sleep(60); n += 1
             try:
                 flush()
@@ -145,6 +160,50 @@ def start():
     threading.Thread(target=loop, daemon=True, name='visitors').start()
     try: _reader()   # open the GeoIP database, or start its download, now rather than at the first lookup
     except Exception as e: print('GeoIP: %r' % e, flush=True)
+
+# ---------------------------------------------------------------- MQTT
+
+_mqtt_open = {}   # (ip, client) -> {id, last}: the session row being extended
+
+def mqtt_now():
+    """The broker's connections from outside right now: [{ip, client, node, since}] (empty if the export is stale)."""
+    try: d = json.load(open(MQTT_FILE))
+    except (OSError, ValueError): return []
+    if time.time() - d.get('updated', 0) > 300: return []
+    out = []
+    for c in d.get('clients', []):
+        if not _public(c.get('ip')): continue
+        m = NODE_ID.search(c.get('client') or '')
+        out.append({'ip': c['ip'], 'client': c.get('client'), 'node': '!' + m.group(1).lower() if m else None, 'since': c.get('since')})
+    return out
+
+def mqtt_sample():
+    t = time.time(); now = mqtt_now(); seen = set()
+    c = db(); c.execute('begin')
+    try:
+        for x in now:
+            k = (x['ip'], x['client'] or ''); seen.add(k)
+            s = _mqtt_open.get(k)
+            if s and t - s['last'] <= 180:
+                s['last'] = t; c.execute('update mqtt_sessions set end_ts=? where id=?', (t, s['id']))
+            else:
+                start = x['since'] if x['since'] and x['since'] < t else t
+                i = c.execute('insert into mqtt_sessions(ip, client, node, start_ts, end_ts) values(?,?,?,?,?)',
+                              (x['ip'], x['client'], x['node'], start, t)).lastrowid
+                _mqtt_open[k] = {'id': i, 'last': t}
+        c.execute('commit')
+    except Exception:
+        c.execute('rollback'); raise
+    for k in [k for k in _mqtt_open if k not in seen]: del _mqtt_open[k]
+    for ip in {x['ip'] for x in now}: rdns(ip); whois(ip)
+
+def node_names(ids):
+    """{'!a20a1010': ['BTLG', 'Battleground [ncmesh.net]']} for the node ids we know."""
+    ids = [i for i in set(ids) if i]
+    if not ids: return {}
+    nums = [int(i[1:], 16) for i in ids]
+    return {'!%08x' % r['id']: [r['short_name'], r['long_name']] for r in
+            db().execute('select id, short_name, long_name from nodes where id in (%s)' % ','.join('?' * len(nums)), nums)}
 
 # ---------------------------------------------------------------- reports
 
@@ -158,13 +217,19 @@ def snapshot():
         r['browsers'] += 1; r['ts'] = max(r['ts'], b['ts'])
     with _lock:
         pages = {s['ip']: s['page'] for s in _pages.values() if t - s['last'] <= WINDOW}
+    mq = mqtt_now(); names = node_names([x['node'] for x in mq])
+    for x in mq:
+        r = rows.setdefault(x['ip'], {'ip': x['ip'], 'browsers': 0, 'ua': '', 'ts': t})
+        r['ts'] = t
+        r.setdefault('mqtt', []).append({'client': x['client'], 'node': x['node'], 'name': names.get(x['node']), 'since': x['since']})
     out = []
     for r in rows.values():
         w = whois(r['ip'])
-        out.append(dict(r, page=pages.get(r['ip']), geo=locate(r['ip']), dns=rdns(r['ip']),
+        out.append(dict(r, mqtt=r.get('mqtt', []), page=pages.get(r['ip']), geo=locate(r['ip']), dns=rdns(r['ip']),
                         owner=w['owner'] if w else None, via=w['via'] if w else None))
     out.sort(key=lambda r: -r['ts'])
-    return {'visitors': out, 'geo_ready': _geo['reader'] is not None, 'server_time': t,
+    return {'visitors': out, 'web': len([r for r in out if r['browsers']]), 'mqtt': len([r for r in out if r['mqtt']]),
+            'geo_ready': _geo['reader'] is not None, 'server_time': t,
             'attribution': 'IP geolocation by DB-IP (db-ip.com), CC BY 4.0'}
 
 def page_report(hours=24, ip=None):
@@ -191,7 +256,20 @@ def page_report(hours=24, ip=None):
         p['background' if r['background'] else 'front'] += r['end_ts'] - r['start_ts']
         x['first'], x['last'] = min(x['first'], r['start_ts']), max(x['last'], r['end_ts'])
         if r['vid']: vids.setdefault(r['ip'], set()).add(r['vid'])
+    mq, args = 'select * from mqtt_sessions where end_ts > ?', [t - hours * 3600]
+    if ip: mq, args = mq + ' and ip=?', args + [ip]
+    sessions = [dict(r) for r in db().execute(mq + ' order by start_ts desc', args)]
+    names = node_names([r['node'] for r in sessions])
+    for r in sessions:
+        r['name'] = names.get(r['node'])
+        x = by_ip.setdefault(r['ip'], {'ip': r['ip'], 'pages': {}, 'first': r['start_ts'], 'last': r['end_ts'], 'ua': ''})
+        x['first'], x['last'] = min(x['first'], r['start_ts']), max(x['last'], r['end_ts'])
+        x['mqtt_secs'] = x.get('mqtt_secs', 0) + r['end_ts'] - max(r['start_ts'], t - hours * 3600)
+        radios = x.setdefault('radios', [])
+        if not any(y['client'] == r['client'] for y in radios):
+            radios.append({'client': r['client'], 'node': r['node'], 'name': r['name']})
     for x in by_ip.values():
+        x.setdefault('radios', []); x.setdefault('mqtt_secs', 0)
         x['browsers_seen'] = len(vids.get(x['ip'], ()))
         w = budget(whois, x['ip'])
         x['owner'] = w['owner'] if w else None
@@ -199,7 +277,7 @@ def page_report(hours=24, ip=None):
         x['dns'] = budget(rdns, x['ip'])
     if ip: rows.sort(key=lambda r: -r['start_ts'])
     return {'ips': sorted(by_ip.values(), key=lambda x: -x['last']), 'stretches': rows[:500] if ip else [],
-            'hours': hours, 'server_time': t}
+            'sessions': sessions[:200] if ip else [], 'hours': hours, 'server_time': t}
 
 @functools.lru_cache(maxsize=8192)
 def device_of(ua):

@@ -153,12 +153,16 @@ def _checks(broker, last_packet):
         import visitors
         age = visitors.geo_age()
         return age is not None and age < 40 * 86400, ('DB-IP Lite, %s old' % _dur(age)) if age is not None else 'not downloaded yet'
+    def mqttexport():
+        d = json.load(open('/var/lib/ncmesh/mqtt_clients.json'))
+        age = time.time() - d.get('updated', 0)
+        return age < 300, 'MQTT clients exported %s ago: %d connections' % (_dur(age), len(d.get('clients', [])))
     def bans():
         age = time.time() - os.path.getmtime(BANS)
         return age < 1800, 'ban list exported %s ago' % _dur(age)
     for key, label, fn in (('mqtt', 'MQTT broker', mqtt), ('collector', 'Data collector', collector), ('cloudflare', 'Cloudflare', cloudflare),
                            ('esri', 'Esri tiles', esri), ('github', 'GitHub', github), ('discord', 'Discord invite', discord),
-                           ('geoip', 'GeoIP', geoip), ('bans', 'Ban export', bans)):
+                           ('geoip', 'GeoIP', geoip), ('mqttexport', 'MQTT client export', mqttexport), ('bans', 'Ban export', bans)):
         _check(key, label, fn)
     _health['ts'] = time.time()
 
