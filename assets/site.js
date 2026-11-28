@@ -270,7 +270,7 @@
   $$("[data-map]").forEach(function (box) {
     if (!window.L) return;
     var full = box.hasAttribute("data-full");
-    var map = L.map(box, { zoomControl: true, scrollWheelZoom: full, attributionControl: true, zoomSnap: 0.5,
+    var map = L.map(box, { zoomControl: true, scrollWheelZoom: full, attributionControl: true, zoomSnap: 0.25, zoomDelta: 0.5,
       minZoom: 5, maxZoom: 15, maxBounds: NC_BOX, maxBoundsViscosity: 0.8 });
     var ctlBox = full ? $(".mapctl") : null, keyBox = full ? $(".maplegend") : null;
     /* fit NC between the control bar across the top and the legend at the bottom */
