@@ -272,9 +272,10 @@
     var full = box.hasAttribute("data-full");
     var map = L.map(box, { zoomControl: true, scrollWheelZoom: full, attributionControl: true, zoomSnap: 0.5,
       minZoom: 5, maxZoom: 15, maxBounds: NC_BOX, maxBoundsViscosity: 0.8 });
-    var ctlBox = full ? $(".mapctl") : null, narrowNow = window.innerWidth <= 1000;
-    /* fit NC into the part of the map the controls do not cover: below them on phones, beside them on wide screens */
-    map.fitBounds(NC_FIT, { animate: false, paddingTopLeft: ctlBox ? (narrowNow ? [0, ctlBox.offsetHeight + 12] : [ctlBox.offsetWidth + 12, 0]) : [0, 0] });
+    var ctlBox = full ? $(".mapctl") : null, keyBox = full ? $(".maplegend") : null;
+    /* fit NC between the control bar across the top and the legend at the bottom */
+    map.fitBounds(NC_FIT, { animate: false, paddingTopLeft: [0, ctlBox ? ctlBox.offsetHeight + 12 : 0],
+      paddingBottomRight: [0, keyBox ? keyBox.offsetHeight + 8 : 0] });
     map.zoomControl.setPosition("bottomright");
     /* Esri's current dark-gray basemap through our own server: each tile is fetched from Esri once and kept on disk
        (nginx /tiles/dark/, server/tilebox.py), like radiogreensboro.com */
@@ -333,12 +334,12 @@
           res.appendChild(b);
         }
       });
-      if (ctl) $(".count", ctl).textContent = shown + " on the map · " + all.length + " heard in " + (days === 1 ? "24 hours" : days + " days");
+      if (ctl) $(".maplegend .count").textContent = shown + " on the map · " + all.length + " heard in " + (days === 1 ? "24 hours" : days + " days");
       drawLinks();
     }
     function drawLinks() {
       linkLayer.clearLayers();
-      if (!linkBox || !linkBox.checked) { if (ctl) $(".lcount", ctl).textContent = ""; return; }
+      if (!linkBox || !linkBox.checked) { if (ctl) $(".maplegend .lcount").textContent = ""; return; }
       var n = 0;
       links.forEach(function (l) {
         if (!markers[l[0]] || !markers[l[1]]) return;   // both ends must be on the map (and match a search)
@@ -353,7 +354,7 @@
         }, { autoPanPaddingTopLeft: pad() });
         line.addTo(linkLayer); n++;
       });
-      if (ctl) $(".lcount", ctl).textContent = n + " links between nodes on the map" + (days > 7 ? " (last 7 days)" : "");
+      if (ctl) $(".maplegend .lcount").textContent = n + " radio links" + (days > 7 ? " (last 7 days)" : "");
     }
     function loadLinks() {
       if (!linkBox || !linkBox.checked) return drawLinks();
@@ -488,11 +489,6 @@
     }
 
     if (ctl) {
-      var opts = $(".opts", ctl);   // phones: the day tabs, legend and links toggle fold behind Options
-      opts.addEventListener("click", function () {
-        var open = opts.getAttribute("aria-expanded") !== "true";
-        opts.setAttribute("aria-expanded", open); ctl.classList.toggle("open", open);
-      });
       $("input", ctl).addEventListener("input", draw);
       $$("[data-days]", ctl).forEach(function (b) {
         b.addEventListener("click", function () {
