@@ -110,7 +110,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
 .mapbox{position:relative;flex:1;margin:0 16px 16px;border-radius:20px;overflow:hidden;border:1px solid var(--line)}
 .mapbox #map{position:absolute;inset:0;background:var(--bg)}
 .mapctl{position:absolute;z-index:450;left:12px;top:12px;width:300px;max-width:calc(100% - 24px);padding:12px}
-.mapctl input{width:100%;background:#ffffff14;border:1px solid var(--line);border-radius:999px;color:var(--text);font:16px Outfit;padding:9px 16px}
+.mapctl .top{display:flex;gap:8px;align-items:center}.mapctl .opts{display:none}
+.mapctl input[type=search]{width:100%;min-width:0;flex:1;background:#ffffff14;border:1px solid var(--line);border-radius:999px;color:var(--text);font:16px Outfit;padding:9px 16px}
 .mapctl .tabs{padding:10px 0 4px}
 .mapctl .count{font-size:14px;opacity:.85;margin-top:4px}
 .results{max-height:40vh;overflow:auto;margin-top:6px}.results button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #ffffff14;color:var(--text);font:15px Outfit;padding:8px 2px;cursor:pointer}
@@ -177,7 +178,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .set,.set tbody,.set tr,.set td{display:block}.set thead{display:none}.set tr{padding:8px 4px;border-bottom:1px solid #ffffff17}.set td{border:0;padding:3px 10px}
  .lead{font-size:18px}
  .mapbox{margin:0 10px 10px}
- .mapctl{width:auto;right:12px;padding:10px}
+ .mapctl{width:auto;right:12px;padding:8px 10px}.mapctl .count{font-size:13px;margin:4px 6px 0}
+ .mapctl .opts{display:block;flex:none;background:#ffffff14;color:var(--text);border:0;border-radius:999px;padding:9px 14px;font:500 14px Outfit;cursor:pointer}
+ .mapctl .opts[aria-expanded=true]{background:var(--green);color:#06210a}
+ .mapctl .opts-body{display:none}.mapctl.open .opts-body{display:block}
  .detail{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:62%;border-radius:18px}
  .mapctl .results{max-height:30vh}
 }

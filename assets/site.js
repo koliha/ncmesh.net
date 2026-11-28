@@ -272,7 +272,9 @@
     var full = box.hasAttribute("data-full");
     var map = L.map(box, { zoomControl: true, scrollWheelZoom: full, attributionControl: true, zoomSnap: 0.5,
       minZoom: 5, maxZoom: 15, maxBounds: NC_BOX, maxBoundsViscosity: 0.8 });
-    map.fitBounds(NC_FIT, { animate: false });
+    var ctlBox = full ? $(".mapctl") : null, narrowNow = window.innerWidth <= 1000;
+    /* fit NC into the part of the map the controls do not cover: below them on phones, beside them on wide screens */
+    map.fitBounds(NC_FIT, { animate: false, paddingTopLeft: ctlBox ? (narrowNow ? [0, ctlBox.offsetHeight + 12] : [ctlBox.offsetWidth + 12, 0]) : [0, 0] });
     map.zoomControl.setPosition("bottomright");
     /* Esri's current dark-gray basemap through our own server: each tile is fetched from Esri once and kept on disk
        (nginx /tiles/dark/, server/tilebox.py), like radiogreensboro.com */
@@ -486,6 +488,11 @@
     }
 
     if (ctl) {
+      var opts = $(".opts", ctl);   // phones: the day tabs, legend and links toggle fold behind Options
+      opts.addEventListener("click", function () {
+        var open = opts.getAttribute("aria-expanded") !== "true";
+        opts.setAttribute("aria-expanded", open); ctl.classList.toggle("open", open);
+      });
       $("input", ctl).addEventListener("input", draw);
       $$("[data-days]", ctl).forEach(function (b) {
         b.addEventListener("click", function () {
