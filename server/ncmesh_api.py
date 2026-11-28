@@ -3,9 +3,15 @@
 
 Listens to our MQTT server (msh/US/#) as an ordinary client, decodes what it
 can with the public default key, and keeps a small SQLite database:
-  nodes     latest name, hardware, role and position per node (no history)
+  nodes     latest name, hardware, role, setup and position per node (no
+            position history)
   messages  broadcast text on LongFast and NCMesh, kept 30 days
   hourly    packet counts for the status page, kept 8 days
+  heard     which MQTT-linked radios uploaded each node's packets, 7 days
+  links     radio-to-radio links seen directly, in neighbour reports and in
+            traceroutes, 7 days
+  telem     battery, airtime and weather readings, 7 days
+  traces    traceroute replies, 7 days
 and answers JSON at /api/... on 127.0.0.1 for nginx.
 
 Everything stored came over the air in the open. Message text is stored as
@@ -24,11 +30,15 @@ BANS = os.environ.get('NCMESH_BANS', '/var/lib/ncmesh/bans.json')
 LISTEN = ('127.0.0.1', int(os.environ.get('NCMESH_PORT', '8088')))
 BROKER = os.environ.get('NCMESH_BROKER', '127.0.0.1')
 CHANNELS = ('LongFast', 'NCMesh')            # message history is kept for these only
-MSG_DAYS, NODE_DAYS = 30, 30
+MSG_DAYS, NODE_DAYS, DETAIL_DAYS = 30, 30, 7
 BROADCAST = 0xFFFFFFFF
 KEY = bytes.fromhex('d4f1bb3a20290759f0bcffabcf4e6901')   # Meshtastic default key ("AQ==")
 P = portnums_pb2.PortNum
 ROLE = config_pb2.Config.DeviceConfig.Role
+REGION = config_pb2.Config.LoRaConfig.RegionCode
+PRESET = config_pb2.Config.LoRaConfig.ModemPreset
+UNKNOWN_HOP = 0xFFFFFFFF                     # relay that did not add itself to a traceroute
+DIRECT, NEIGHBOUR, TRACE = 1, 2, 4           # how a link was seen (links.kinds bits)
 ROUTERS = {'ROUTER', 'ROUTER_LATE', 'REPEATER', 'ROUTER_CLIENT'}
 
 SCHEMA = '''
@@ -43,7 +53,20 @@ create table if not exists messages(
   rx integer, hops integer, gateways integer default 1, unique(src, pkt));
 create index if not exists messages_ch on messages(channel, id);
 create table if not exists hourly(hour integer primary key, packets integer default 0, texts integer default 0);
+create table if not exists heard(node integer, gw integer, last integer, n integer default 1, hops integer,
+  snr real, rssi integer, primary key(node, gw)) without rowid;
+create table if not exists links(a integer, b integer, snr real, last integer, kinds integer,
+  primary key(a, b)) without rowid;
+create table if not exists telem(node integer, pkt integer, t integer, batt integer, volt real, chutil real,
+  airutil real, temp real, hum real, press real, primary key(node, pkt)) without rowid;
+create table if not exists traces(src integer, pkt integer, req integer, rx integer, fwd text, back text,
+  primary key(src, pkt)) without rowid;
+create index if not exists traces_rx on traces(rx);
 '''
+# columns added after the first release; added to an existing database on start
+NODE_COLUMNS = (('region', 'text'), ('preset', 'text'), ('defch', 'integer'),
+                ('temp', 'real'), ('hum', 'real'), ('press', 'real'), ('env_time', 'integer'))
+# links.a was heard by links.b
 
 def db(shared=False):
     c = sqlite3.connect(DB, timeout=10, check_same_thread=not shared)
@@ -51,6 +74,9 @@ def db(shared=False):
     return c
 
 def nid(n): return '!%08x' % n
+
+def hw_name(h):   # None for UNSET (0) or unknown, so a known model is not overwritten
+    return mesh_pb2.HardwareModel.Name(h) if h and h in mesh_pb2.HardwareModel.values() else None
 
 def clean(s, n):
     s = re.sub(r'[\x00-\x08\x0b-\x1f\x7f]', '', s or '')
@@ -60,6 +86,9 @@ def clean(s, n):
 class Collector:
     def __init__(self):
         self.c = db(shared=True); self.c.executescript(SCHEMA)
+        have = {r[1] for r in self.c.execute('pragma table_info(nodes)')}
+        for col, typ in NODE_COLUMNS:
+            if col not in have: self.c.execute('alter table nodes add column %s %s' % (col, typ))
         self.errors = 0; self.lock = threading.Lock()
         self.last_packet = 0
 
@@ -71,6 +100,32 @@ class Collector:
         h = now // 3600 * 3600
         self.c.execute('insert into hourly(hour, packets, texts) values(?,1,?) on conflict(hour) do update set '
                        'packets=packets+1, texts=texts+excluded.texts', (h, int(text)))
+
+    def link(self, a, b, snr, kind, now):
+        """a was heard over the air by b."""
+        if a == b or not a or not b or UNKNOWN_HOP in (a, b): return
+        self.c.execute('insert into links(a, b, snr, last, kinds) values(?,?,?,?,?) on conflict(a, b) do update set '
+                       'snr=case when excluded.last>=last then excluded.snr else snr end, last=max(last, excluded.last), '
+                       'kinds=kinds|excluded.kinds', (a, b, snr, now, kind))
+
+    def path_links(self, path, snrs, now):
+        # snrs[i] is how well path[i+1] heard path[i], in quarter dB. -128 means unknown, and 0 is
+        # what a radio records when the packet reached it over MQTT, not the air: skip both.
+        for i in range(min(len(path) - 1, len(snrs))):
+            if snrs[i] not in (0, -128): self.link(path[i], path[i + 1], snrs[i] / 4, TRACE, now)
+
+    def trace(self, src, to, pkt, want, route, snr_towards, route_back, snr_back, now):
+        if want:   # a request still on its way out: requester, then the relays so far
+            self.path_links([src] + list(route), snr_towards, now); return
+        fwd = [to] + list(route) + [src]   # a reply from src to the requester `to`
+        back = [src] + list(route_back)
+        if len(snr_back) > len(route_back): back.append(to)
+        self.path_links(fwd, snr_towards, now); self.path_links(back, snr_back, now)
+        q = lambda s: [None if x in (0, -128) else x / 4 for x in s]
+        fj, bj = json.dumps([fwd, q(snr_towards)]), json.dumps([back, q(snr_back)])
+        self.c.execute('insert into traces(src, pkt, req, rx, fwd, back) values(?,?,?,?,?,?) '
+                       'on conflict(src, pkt) do update set fwd=excluded.fwd, back=excluded.back '
+                       'where length(excluded.back) > length(back)', (src, pkt, to, now, fj, bj))
 
     def decrypt(self, p):
         nonce = struct.pack('<QI', p.id, getattr(p, 'from')) + b'\0' * 4
@@ -94,25 +149,31 @@ class Collector:
             self.count(now, bool(data and data.portnum == P.TEXT_MESSAGE_APP))
             self.touch(src, now)
             gw = se.gateway_id
+            hops = p.hop_start - p.hop_limit if p.hop_start >= p.hop_limit and p.hop_start else None
             if gw.startswith('!') and len(gw) == 9:
                 g = int(gw[1:], 16); self.touch(g, now)
                 self.c.execute('update nodes set gateway_time=? where id=?', (now, g))
+                if g != src:
+                    direct = hops == 0 and not p.via_mqtt and bool(p.rx_snr or p.rx_rssi)
+                    self.c.execute('insert into heard(node, gw, last, hops, snr, rssi) values(?,?,?,?,?,?) '
+                                   'on conflict(node, gw) do update set last=excluded.last, n=n+1, hops=excluded.hops, '
+                                   'snr=excluded.snr, rssi=excluded.rssi',
+                                   (src, g, now, hops, round(p.rx_snr, 2) if direct else None, p.rx_rssi if direct else None))
+                    if direct: self.link(src, g, round(p.rx_snr, 2), DIRECT, now)
             if data is None: return
             port = data.portnum
             if port == P.TEXT_MESSAGE_APP:
                 if p.to == BROADCAST and se.channel_id in CHANNELS:
                     text = clean(data.payload.decode('utf-8', 'replace'), 500)
                     if text.strip():
-                        hops = p.hop_start - p.hop_limit if p.hop_start >= p.hop_limit else None
                         self.c.execute('insert into messages(pkt, src, channel, text, rx, hops) values(?,?,?,?,?,?) '
                                        'on conflict(src, pkt) do update set gateways=gateways+1, '
                                        'hops=min(coalesce(hops,99), coalesce(excluded.hops,99))',
                                        (p.id, src, se.channel_id, text, now, hops))
             elif port == P.NODEINFO_APP:
                 u = mesh_pb2.User.FromString(data.payload)
-                self.c.execute('update nodes set long_name=?, short_name=?, hw=?, role=? where id=?',
-                               (clean(u.long_name, 40), clean(u.short_name, 8),
-                                mesh_pb2.HardwareModel.Name(u.hw_model) if u.hw_model in mesh_pb2.HardwareModel.values() else None,
+                self.c.execute('update nodes set long_name=?, short_name=?, hw=coalesce(?, hw), role=? where id=?',
+                               (clean(u.long_name, 40), clean(u.short_name, 8), hw_name(u.hw_model),
                                 ROLE.Name(u.role) if u.role in ROLE.values() else None, src))
             elif port == P.POSITION_APP:
                 pos = mesh_pb2.Position.FromString(data.payload)
@@ -121,16 +182,36 @@ class Collector:
                 t = telemetry_pb2.Telemetry.FromString(data.payload)
                 if t.HasField('device_metrics'):
                     m = t.device_metrics
+                    v = (m.battery_level or None, round(m.voltage, 2) or None, round(m.channel_utilization, 1), round(m.air_util_tx, 1))
                     self.c.execute('update nodes set batt=?, volt=?, chutil=?, airutil=?, uptime=?, telem_time=? where id=?',
-                                   (m.battery_level or None, round(m.voltage, 2) or None, round(m.channel_utilization, 1),
-                                    round(m.air_util_tx, 1), m.uptime_seconds or None, now, src))
+                                   v + (m.uptime_seconds or None, now, src))
+                    self.c.execute('insert or ignore into telem(node, pkt, t, batt, volt, chutil, airutil) values(?,?,?,?,?,?,?)',
+                                   (src, p.id, now) + v)
+                elif t.HasField('environment_metrics'):
+                    e = t.environment_metrics
+                    temp = round(e.temperature, 1) if e.HasField('temperature') and -50 < e.temperature < 70 and e.temperature else None
+                    hum = round(e.relative_humidity) if e.HasField('relative_humidity') and 0 < e.relative_humidity <= 100 else None
+                    press = round(e.barometric_pressure, 1) if e.HasField('barometric_pressure') and 800 < e.barometric_pressure < 1100 else None
+                    if temp is not None or hum is not None or press is not None:
+                        self.c.execute('update nodes set temp=?, hum=?, press=?, env_time=? where id=?', (temp, hum, press, now, src))
+                        self.c.execute('insert or ignore into telem(node, pkt, t, temp, hum, press) values(?,?,?,?,?,?)',
+                                       (src, p.id, now, temp, hum, press))
+            elif port == P.NEIGHBORINFO_APP:
+                for nb in mesh_pb2.NeighborInfo.FromString(data.payload).neighbors:
+                    self.link(nb.node_id, src, round(nb.snr, 2), NEIGHBOUR, now)
+            elif port == P.TRACEROUTE_APP:
+                r = mesh_pb2.RouteDiscovery.FromString(data.payload)
+                self.trace(src, p.to, p.id, data.want_response, r.route, r.snr_towards, r.route_back, r.snr_back, now)
             elif port == P.MAP_REPORT_APP:
                 r = mqtt_pb2.MapReport.FromString(data.payload)
-                self.c.execute('update nodes set long_name=?, short_name=?, hw=?, role=?, fw=?, map_time=?, local_nodes=? where id=?',
-                               (clean(r.long_name, 40), clean(r.short_name, 8),
-                                mesh_pb2.HardwareModel.Name(r.hw_model) if r.hw_model in mesh_pb2.HardwareModel.values() else None,
+                self.c.execute('update nodes set long_name=?, short_name=?, hw=coalesce(?, hw), role=?, fw=?, map_time=?, local_nodes=?, '
+                               'region=?, preset=?, defch=? where id=?',
+                               (clean(r.long_name, 40), clean(r.short_name, 8), hw_name(r.hw_model),
                                 ROLE.Name(r.role) if r.role in ROLE.values() else None,
-                                clean(r.firmware_version, 24), now, r.num_online_local_nodes, src))
+                                clean(r.firmware_version, 24), now, r.num_online_local_nodes,
+                                REGION.Name(r.region) if r.region in REGION.values() else None,
+                                PRESET.Name(r.modem_preset) if r.modem_preset in PRESET.values() else None,
+                                int(r.has_default_channel), src))
                 self.position(src, r.latitude_i, r.longitude_i, r.altitude, r.position_precision, now)
 
     def position(self, src, lat_i, lon_i, alt, prec, now):
@@ -150,6 +231,9 @@ class Collector:
             self.c.execute('delete from messages where rx < ?', (now - MSG_DAYS * 86400,))
             self.c.execute('delete from nodes where last_heard < ?', (now - NODE_DAYS * 86400,))
             self.c.execute('delete from hourly where hour < ?', (now - 8 * 86400,))
+            old = now - DETAIL_DAYS * 86400
+            for t, col in (('heard', 'last'), ('links', 'last'), ('telem', 't'), ('traces', 'rx')):
+                self.c.execute('delete from %s where %s < ?' % (t, col), (old,))
 
     def run(self):
         cl = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='ncmesh-site-%d' % os.getpid())
@@ -191,6 +275,8 @@ _cache = {}
 def cached(key, ttl, fn):
     v = _cache.get(key)
     if v and v[0] > time.time(): return v[1]
+    if len(_cache) > 1000:   # per-node keys: drop what has expired
+        for k in [k for k, x in list(_cache.items()) if x[0] <= time.time()]: _cache.pop(k, None)
     body = json.dumps(fn(), separators=(',', ':')).encode()
     _cache[key] = (time.time() + ttl, body); return body
 
@@ -199,16 +285,60 @@ def q(sql, args=()):
     try: return c.execute(sql, args).fetchall()
     finally: c.close()
 
+NODE_FIELDS = {   # API name: column
+    'id': 'id', 'short': 'short_name', 'long': 'long_name', 'hw': 'hw', 'role': 'role', 'lat': 'lat', 'lon': 'lon',
+    'alt': 'alt', 'prec': 'precision', 'last': 'last_heard', 'gw': 'gateway_time', 'fw': 'fw', 'batt': 'batt',
+    'volt': 'volt', 'chutil': 'chutil', 'airutil': 'airutil', 'uptime': 'uptime', 'telem': 'telem_time',
+    'near': 'local_nodes', 'pos': 'pos_time', 'first': 'first_heard', 'region': 'region', 'preset': 'preset',
+    'defch': 'defch', 'temp': 'temp', 'hum': 'hum', 'press': 'press', 'env': 'env_time'}
+
 def api_nodes(days):
     since = int(time.time()) - days * 86400
-    rows = q('select id, short_name, long_name, hw, role, lat, lon, alt, precision, last_heard, gateway_time, fw, batt, chutil, local_nodes, pos_time '
-             'from nodes where last_heard >= ? order by last_heard desc', (since,))
-    k = ('id', 'short', 'long', 'hw', 'role', 'lat', 'lon', 'alt', 'prec', 'last', 'gw', 'fw', 'batt', 'chutil', 'near', 'pos')
+    rows = q('select ' + ', '.join(NODE_FIELDS.values()) + ' from nodes where last_heard >= ? order by last_heard desc', (since,))
+    k = tuple(NODE_FIELDS)
     out = []
     for r in rows:
         d = {a: b for a, b in zip(k, r) if b is not None}
         d['id'] = nid(r[0]); out.append(d)
     return {'now': int(time.time()), 'nodes': out}
+
+def api_links(days):
+    """Links seen in the last `days` (at most 7), one per pair: [a, b, snr, last, kinds]."""
+    pairs = {}
+    for a, b, snr, last, kinds in q('select a, b, snr, last, kinds from links where last >= ?', (int(time.time()) - days * 86400,)):
+        key = (min(a, b), max(a, b)); x = pairs.get(key)
+        if x is None: pairs[key] = [nid(key[0]), nid(key[1]), snr, last, kinds]
+        else:
+            if last > x[3]: x[2], x[3] = snr, last
+            x[4] |= kinds
+    return {'now': int(time.time()), 'links': list(pairs.values())}
+
+def api_node(n):
+    now = int(time.time()); since = now - DETAIL_DAYS * 86400
+    r = q('select ' + ', '.join(NODE_FIELDS.values()) + ' from nodes where id=?', (n,))
+    if not r: return None
+    node = {a: b for a, b in zip(NODE_FIELDS, r[0]) if b is not None}; node['id'] = nid(n)
+    name = lambda i, s, l: {'id': nid(i), 'short': s, 'long': l}
+    heard = [dict(name(*x[:3]), last=x[3], n=x[4], hops=x[5], snr=x[6], rssi=x[7]) for x in
+             q('select h.gw, g.short_name, g.long_name, h.last, h.n, h.hops, h.snr, h.rssi from heard h left join nodes g on g.id=h.gw '
+               'where h.node=? and h.last>=? order by h.last desc limit 25', (n, since))]
+    links = [dict(name(*x[:3]), heard_us=bool(x[3]), snr=x[4], last=x[5], kinds=x[6]) for x in
+             q('select case when l.a=? then l.b else l.a end o, m.short_name, m.long_name, l.a=?, l.snr, l.last, l.kinds '
+               'from links l left join nodes m on m.id=(case when l.a=? then l.b else l.a end) '
+               'where (l.a=? or l.b=?) and l.last>=? order by l.last desc limit 60', (n, n, n, n, n, since))]
+    telem = q('select t, batt, volt, chutil, airutil, temp, hum, press from telem where node=? and t>=? order by t', (n, since))
+    traces, ids = [], set()
+    for src, req, rx, fwd, back in q('select src, req, rx, fwd, back from traces where rx>=? order by rx desc', (since,)):
+        f, b = json.loads(fwd), json.loads(back)
+        if n in f[0] or n in b[0]:
+            traces.append({'rx': rx, 'to': nid(src), 'from': nid(req), 'fwd': [[nid(i) for i in f[0]], f[1]], 'back': [[nid(i) for i in b[0]], b[1]]})
+            ids.update(f[0]); ids.update(b[0])
+            if len(traces) == 5: break
+    ids.discard(UNKNOWN_HOP)
+    names = {}
+    if ids:
+        names = {nid(i): [s, l] for i, s, l in q('select id, short_name, long_name from nodes where id in (%s)' % ','.join('?' * len(ids)), tuple(ids))}
+    return {'now': now, 'node': node, 'heard': heard, 'links': links, 'telem': telem, 'traces': traces, 'names': names}
 
 def api_messages(ch, before, limit):
     args, w = [], []
@@ -266,6 +396,16 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/messages':
                 ch = g('ch', ''); before = int(g('before', '0')); limit = min(200, max(1, int(g('limit', '50'))))
                 return self.send(cached('m%s%d%d' % (ch, before, limit), 10, lambda: api_messages(ch, before, limit)), ttl=10)
+            if u.path == '/api/links':
+                days = min(DETAIL_DAYS, max(1, int(g('days', '7'))))
+                return self.send(cached('l%d' % days, 60, lambda: api_links(days)), ttl=60)
+            if u.path == '/api/node':
+                m = re.fullmatch(r'!?([0-9a-f]{8})', g('id', '').lower())
+                if not m: raise ValueError
+                n = int(m.group(1), 16)
+                body = cached('d%d' % n, 30, lambda: api_node(n))
+                if body == b'null': return self.send(b'{"error":"not found"}', 404, 30)
+                return self.send(body, ttl=30)
             if u.path == '/api/stats': return self.send(cached('s', 15, api_stats))
             if u.path == '/api/status': return self.send(cached('st', 60, api_status), ttl=60)
         except ValueError:
