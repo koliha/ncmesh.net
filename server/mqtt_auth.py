@@ -28,6 +28,7 @@ APP = re.compile(r'^Meshtastic(?:Android|Apple|Python)(?:MqttProxy|MqttProbe|Top
 NODE = re.compile(r'!([0-9a-fA-F]{8})')
 ID_SEG = re.compile(r'^![0-9a-f]{8}$')
 KEEP = 30 * 86400   # refusals and old events kept
+ROW_SPAN = 60        # a refusal row counts repeats for at most a minute (the guard sums rows over its 10 minutes)
 
 RULES = {'login': 'wrong username or password', 'client-id': 'client id is not a Meshtastic radio or app',
          'banned': 'banned radio tried to log in', 'banned-topic': 'published under a banned radio id',
@@ -41,7 +42,7 @@ create table if not exists refusals(id integer primary key, ts real, last_ts rea
   client text, username text, topic text, ip text);
 create index if not exists refusals_ts on refusals(last_ts);
 create table if not exists blocks(ip text primary key, reason text, source text, created_ts real, expires_ts real,
-  active integer default 1, applied integer default 0);
+  active integer default 1, applied integer default 0, removed_ts real);
 create table if not exists events(id integer primary key, ts real, kind text, data text, posted integer default 0);
 '''
 
@@ -58,6 +59,8 @@ def db():
 
 def setup():
     db().executescript(SCHEMA)
+    if 'removed_ts' not in {r[1] for r in db().execute('pragma table_info(blocks)')}:
+        db().execute('alter table blocks add column removed_ts real')
 
 def node_of(client):
     m = NODE.search(client or '')
@@ -105,7 +108,10 @@ def blocks(active_only=True):
 
 def block(ip, hours, reason, source='manual', **extra):
     import ipaddress
-    ip = str(ipaddress.ip_address((ip or '').strip()))
+    a = ipaddress.ip_address((ip or '').strip())
+    if a.is_private or a.is_loopback or a.is_link_local or a.is_multicast or a.is_unspecified or a.is_reserved:
+        raise ValueError('%s is a local or special address: blocking it could cut off this server or the LAN' % a)
+    ip = str(a)
     hours = float(hours) if hours not in (None, '') else 24
     if not 0 < hours <= 24 * 365: raise ValueError('hours must be between 0 and 8760')
     exp = time.time() + hours * 3600
@@ -116,7 +122,7 @@ def block(ip, hours, reason, source='manual', **extra):
     return ip
 
 def unblock(ip, by='admin page'):
-    if db().execute('update blocks set active=0, applied=0 where ip=? and active=1', (ip,)).rowcount:
+    if db().execute('update blocks set active=0, applied=0, removed_ts=? where ip=? and active=1', (time.time(), ip)).rowcount:
         event('unblock', ip=ip, by=by)
 
 def refusals(hours=24, limit=300):
@@ -135,7 +141,7 @@ class Checker:
         self.banned = set(); self.allow_exact = set(); self.allow_prefix = ()
         self.lists_ts = 0
         self.owner = {}          # client id without a radio id in it -> (the first radio id it published under, last seen)
-        self.recent = {}         # (rule, client, topic) -> (refusal row id, time) to count repeats on one row
+        self.recent = {}         # (rule, client, topic) -> (refusal row id, when the row started): repeats within ROW_SPAN share it
         self.lock = threading.Lock()
         self.stats = {'logins': 0, 'publishes': 0, 'refused': 0, 'started': time.time()}
 
@@ -144,7 +150,7 @@ class Checker:
             m = os.path.getmtime(CONF)
             if m != self.conf_mtime: self.conf, self.conf_mtime = json.load(open(CONF)), m
         except (OSError, ValueError) as e:
-            print('mqtt-auth: config %s: %r' % (CONF, e), flush=True)
+            print('mqtt-auth: config %s: %r%s' % (CONF, e, '' if self.conf.get('users') else ' (no accounts loaded: EVERY LOGIN IS REFUSED)'), flush=True)
         if time.time() - self.lists_ts > 5:
             self.banned = {r[0] for r in db().execute('select node from bans')}
             rows = db().execute('select client, prefix from allow').fetchall()
@@ -157,15 +163,14 @@ class Checker:
         with self.lock:
             self.stats['refused'] += 1
             hit = self.recent.get(key)
-            if hit and t - hit[1] < 300:
+            if hit and t - hit[1] < ROW_SPAN:
                 db().execute('update refusals set n=n+1, last_ts=? where id=?', (t, hit[0]))
-                self.recent[key] = (hit[0], t)
             else:
                 i = db().execute('insert into refusals(ts, last_ts, rule, client, username, topic) values(?,?,?,?,?,?)',
                                  (t, t, rule, (client or '')[:120], (username or '')[:60], (topic or '')[:200])).lastrowid
                 self.recent[key] = (i, t)
             if len(self.recent) > 20000:
-                self.recent = {k: v for k, v in self.recent.items() if t - v[1] < 300}
+                self.recent = {k: v for k, v in self.recent.items() if t - v[1] < ROW_SPAN}
         return False
 
     def user(self, username, password, client):
@@ -213,8 +218,10 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
     def do_GET(self):
         if self.path == '/health':
-            body = json.dumps(CHECK.stats).encode()
-            self.send_response(200); self.send_header('Content-Type', 'application/json')
+            CHECK.refresh()
+            ok = bool(CHECK.conf.get('users'))
+            body = json.dumps(dict(CHECK.stats, config=ok)).encode()
+            self.send_response(200 if ok else 503); self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
         else: self.answer(False)
     def do_POST(self):

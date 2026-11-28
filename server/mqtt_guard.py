@@ -94,14 +94,20 @@ def read_log(tail):
             continue
         m = NEWCONN.match(line)
         if m:
-            pending.append((int(m.group(1)), m.group(2))); del pending[:-500]
+            pending.append((int(m.group(1)), m.group(2)))
             continue
         m = REFUSED.match(line)
         if m:
+            # The refused client's connection is one that opened in the last 2 seconds and never logged in. Only when
+            # that's a single address do we know whose it is: with two (a busy moment, a restart) the refusal keeps no
+            # address rather than risk blaming a bystander for it.
             ts = int(m.group(1))
-            for i in range(len(pending) - 1, -1, -1):   # the newest connection from that second or just before
-                if ts - pending[i][0] <= 2:
-                    client_ip[m.group(2)] = (pending[i][1], t); del pending[i]; break
+            fits = [i for i, p in enumerate(pending) if 0 <= ts - p[0] <= 2]
+            if fits and len({pending[i][1] for i in fits}) == 1:
+                client_ip[m.group(2)] = (pending[fits[-1]][1], t)
+            for i in reversed(fits[-1:]): del pending[i]
+    del pending[:max(0, len(pending) - 200)]
+    pending[:] = [p for p in pending if t - p[0] < 60]
     for k in [k for k, v in client_ip.items() if t - v[1] > 7 * 86400]: del client_ip[k]
 
 def fill_ips():
@@ -115,7 +121,12 @@ def strikes():
     rows = A.db().execute('select ip, sum(n) n, group_concat(distinct rule) rules, group_concat(distinct client) clients from refusals '
                           'where ip is not null and last_ts>? and rule in (%s) group by ip' % marks, (t - WINDOW,) + A.STRIKE_RULES).fetchall()
     active = {b['ip'] for b in A.blocks()}
+    removed = {r['ip']: r['removed_ts'] for r in A.db().execute('select ip, removed_ts from blocks where active=0 and removed_ts>?', (t - WINDOW,))}
     for r in rows:
+        if r['ip'] in removed:   # unblocked by hand lately: count only what came after
+            r = A.db().execute('select ip, sum(n) n, group_concat(distinct rule) rules, group_concat(distinct client) clients from refusals '
+                               'where ip=? and ts>? and rule in (%s)' % marks, (r['ip'], removed[r['ip']]) + A.STRIKE_RULES).fetchone()
+            if not r['n']: continue
         if r['n'] < STRIKES or r['ip'] in active: continue
         a = ipaddress.ip_address(r['ip'])
         if a.is_private or a.is_loopback: continue
@@ -157,13 +168,20 @@ def radio(node):
     except Exception:
         return None, []
 
+def code(s):
+    """Something a radio or client chose (a name, a client id) as inline code: no formatting, links or mentions."""
+    s = re.sub(r'[`\x00-\x1f]', '', str(s or ''))[:120]
+    return '`%s`' % s if s else '``'
+
 def text(kind, d):
     when = lambda ts: time.strftime('%b %-d %-I:%M %p', time.localtime(ts))
     if kind in ('ban', 'unban'):
         name, ips = radio(d['node'])
-        lines = ['🚫 **Radio banned** %s%s' % (d['node'], ' (%s)' % name if name else '') if kind == 'ban' else
-                 '✅ **Radio unbanned** %s%s' % (d['node'], ' (%s)' % name if name else '')]
-        if kind == 'ban': lines.append('Reason: %s' % (d.get('reason') or 'none given'))
+        lines = ['🚫 **Radio banned** %s%s' % (d['node'], ' (%s)' % code(name) if name else '') if kind == 'ban' else
+                 '✅ **Radio unbanned** %s%s' % (d['node'], ' (%s)' % code(name) if name else '')]
+        if kind == 'ban':
+            lines.append('Reason: %s' % (d.get('reason') or 'none given'))
+            if d.get('kicked'): lines.append('Disconnected: %d live connection%s' % (d['kicked'], '' if d['kicked'] == 1 else 's'))
         for ip in ips: lines.append('Seen from: %s (%s)' % (ip, who(ip) or 'unknown'))
         if kind == 'ban' and not ips: lines.append('Seen from: no MQTT connection on record')
         lines.append('By: %s' % d.get('by', 'admin page'))
@@ -171,21 +189,45 @@ def text(kind, d):
     if kind == 'block':
         lines = ['🧱 **Firewall block** (%s, %s) %s' % (d.get('source', 'manual'), '%g h' % d['hours'] if d.get('hours', 0) < 48 else '%g days' % (d['hours'] / 24), d['ip']),
                  'Who: %s' % (who(d['ip']) or 'unknown'), 'Reason: %s' % (d.get('reason') or 'none given')]
-        if d.get('clients'): lines.append('Client ids: %s' % ', '.join(d['clients']))
+        if d.get('clients'): lines.append('Client ids: %s' % ', '.join(code(c) for c in d['clients']))
         lines.append('Expires: %s' % when(time.time() + d['hours'] * 3600))
         return '\n'.join(lines)
     if kind == 'unblock': return '✅ **Firewall block removed** %s\nBy: %s' % (d['ip'], d.get('by', 'admin page'))
-    if kind == 'allow': return '➕ **Allowlisted client id** %s%s%s' % (d['client'], ' (prefix)' if d.get('prefix') else '', '\nNote: %s' % d['note'] if d.get('note') else '')
-    if kind == 'unallow': return '➖ **Removed from the allowlist** %s' % d['client']
+    if kind == 'allow': return '➕ **Allowlisted client id** %s%s%s' % (code(d['client']), ' (prefix)' if d.get('prefix') else '', '\nNote: %s' % d['note'] if d.get('note') else '')
+    if kind == 'unallow': return '➖ **Removed from the allowlist** %s' % code(d['client'])
     if kind == 'notice': return d.get('text', '')
     return None
+
+MQTT_CLIENTS = '/var/lib/ncmesh/mqtt_clients.json'
+EXPORT = '/usr/local/bin/ncmesh_export_mqtt_clients.py'
+
+def kick(node):
+    """Close a banned radio's connections to the broker (ss -K kills just those sockets; everything else on the address
+    stays). It's refused when it reconnects. Returns how many were closed."""
+    subprocess.run([EXPORT], capture_output=True, timeout=30)   # (the current list, not the last minute's)
+    try: clients = json.load(open(MQTT_CLIENTS)).get('clients', [])
+    except (OSError, ValueError): return 0
+    n = 0
+    for c in clients:
+        if A.node_of(c.get('client')) != node: continue
+        ip = ipaddress.ip_address(c['ip'])
+        dst = ('[%s]' % ip) if ip.version == 6 else str(ip)
+        r = subprocess.run(['ss', '-K', '-tn', 'state', 'established', '( sport = :1883 and dst %s and dport = :%d )' % (dst, int(c['port']))],
+                           capture_output=True, text=True, timeout=10)
+        n += max(0, len(r.stdout.strip().splitlines()) - 1)
+    return n
 
 def post_events():
     rows = A.db().execute('select * from events where posted=0 order by id limit 10').fetchall()
     if not rows: return
     tok = token()
     for r in rows:
-        msg = text(r['kind'], json.loads(r['data']))
+        d = json.loads(r['data'])
+        if r['kind'] == 'ban' and 'kicked' not in d:
+            try: d['kicked'] = kick(d['node'])
+            except Exception as e: print('guard: kick %s: %r' % (d['node'], e), flush=True); d['kicked'] = 0
+            A.db().execute('update events set data=? where id=?', (json.dumps(d), r['id']))
+        msg = text(r['kind'], d)
         if msg:
             body = json.dumps({'content': msg[:1900], 'allowed_mentions': {'parse': []}}).encode()
             req = urllib.request.Request('https://discord.com/api/v10/channels/%s/messages' % CHANNEL, data=body, method='POST',

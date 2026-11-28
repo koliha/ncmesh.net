@@ -1,7 +1,7 @@
 """The admin page's System tab: web01, its processes, the database, the MQTT broker, the tile store, and the outside
 services the site uses, the same way radiogreensboro.com's System page shows them. nginx guards /admin/ with a
 password (server/nginx-ncmesh.conf); this module only answers what the service is asked on 127.0.0.1."""
-import json, os, shutil, subprocess, threading, time, urllib.request
+import json, os, shutil, subprocess, threading, time, urllib.error, urllib.request
 
 STARTED = time.time()
 DB = os.environ.get('NCMESH_DB', '/var/lib/ncmesh/ncmesh.db')
@@ -159,7 +159,11 @@ def _checks(broker, last_packet):
         age = time.time() - d.get('updated', 0)
         return age < 300, 'MQTT clients exported %s ago: %d connections' % (_dur(age), len(d.get('clients', [])))
     def checker():
-        st, _, body = get('http://127.0.0.1:8089/health', timeout=3)
+        try:
+            st, _, body = get('http://127.0.0.1:8089/health', timeout=3)
+        except urllib.error.HTTPError as e:
+            if e.code == 503: return False, 'its config (/etc/ncmesh/mqtt-auth.json) is not loaded: every login is refused'
+            raise
         d = json.loads(body)
         return st == 200, '%s logins, %s publishes, %s refused since it started %s ago' % (
             format(d['logins'], ','), format(d['publishes'], ','), format(d['refused'], ','), _dur(time.time() - d['started']))
@@ -170,10 +174,13 @@ def _checks(broker, last_packet):
         waiting = c.execute('select count(*) from events where posted=0').fetchone()[0]
         nblocks = c.execute('select count(*) from blocks where active=1 and expires_ts>?', (time.time(),)).fetchone()[0]
         return u['state'] == 'active' and waiting < 20, '%s · %d firewall blocks · %d Discord posts waiting' % (u['state'], nblocks, waiting)
+    slow = {'github': 600, 'discord': 600}   # outside APIs with rate limits: every 10 minutes, not every 2
     for key, label, fn in (('mqtt', 'MQTT broker', mqtt), ('collector', 'Data collector', collector), ('cloudflare', 'Cloudflare', cloudflare),
                            ('esri', 'Esri tiles', esri), ('github', 'GitHub', github), ('discord', 'Discord invite', discord),
                            ('geoip', 'GeoIP', geoip), ('mqttexport', 'MQTT client export', mqttexport), ('checker', 'MQTT checker', checker),
                            ('guard', 'MQTT guard', guard)):
+        prev = _health['checks'].get(key)
+        if key in slow and prev and time.time() - prev['checked'] < slow[key]: continue
         _check(key, label, fn)
     _health['ts'] = time.time()
 

@@ -11,6 +11,6 @@ N=$(wc -l < "$LIST")
 echo "$(date '+%F %T') fetching $N tiles, $PAR at a time"
 fetch() { sleep 0.15; curl -s -o /dev/null -H "Host: ncmesh.net" -w "%{http_code} $1\n" "http://127.0.0.1/tiles/dark/$1.png"; }
 export -f fetch
-xargs -a "$LIST" -P "$PAR" -I{} bash -c 'fetch {}' | awk -v n="$N" '{c[$1]++; i++; if (i % 2000 == 0) printf "%s %d/%d (200: %d)\n", strftime("%T"), i, n, c["200"]} END {for (k in c) printf "status %s: %d\n", k, c[k]}'
+xargs -a "$LIST" -P "$PAR" -I{} bash -c 'fetch {}' | awk -v n="$N" '{c[$1]++; i++; if (i % 2000 == 0) printf "%s %d/%d (200: %d)\n", strftime("%T"), i, n, c["200"]; fflush()} END {for (k in c) printf "status %s: %d\n", k, c[k]}'
 rm -f "$LIST"
 echo "$(date '+%F %T') done: $(find $STORE -type f | wc -l) tiles stored, $(du -sh $STORE | cut -f1) on disk"
