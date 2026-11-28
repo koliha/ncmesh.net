@@ -87,6 +87,13 @@ section.w{max-width:1180px;margin:auto;padding:72px 20px 0}
 .pitch h1{font-size:clamp(54px,7.4vw,118px);line-height:.88}.pitch p{font-size:21px;font-weight:300;max-width:520px;margin:0 0 22px}
 .home .air{position:absolute;z-index:450;right:16px;top:min(calc(var(--ncy) + var(--ncw) * .3799 + 22px),calc(100vh - 380px));bottom:120px;width:330px}
 .home .nums{position:relative;z-index:460;margin-top:-74px}
+/* Wide screens: the feed runs from under the header to the stats over the ocean, and NC sits between the headline and
+   the feed (its coast may tuck under the feed's edge). */
+@media(min-width:1200px){
+ .home{--airw:340px;--ncw:clamp(440px,calc((100vw - 570px - var(--airw) - 16px) * 1.15),1000px);--ncx:570px;--ncy:120px}
+ .home .air{top:96px;width:var(--airw)}
+}
+@media(min-width:1200px) and (max-width:1399px){.home{--airw:300px}}
 
 /* inner pages */
 .wrap{max-width:1180px;margin:0 auto;padding:40px 20px 0}
@@ -160,7 +167,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
 .leaflet-container a.leaflet-popup-close-button{color:var(--text)}
 .leaflet-control-zoom a{background:#0c1c24!important;color:var(--text)!important;border-color:var(--line)!important}
 .leaflet-control-attribution,.credit{background:#081318c8!important;color:#b9c6cc!important;font:11px/1.5 Outfit,system-ui,sans-serif;white-space:nowrap}
-.leaflet-control-attribution a,.credit a{color:var(--green2)!important}
+.leaflet-control-attribution a,.credit a{color:#8a979d!important;text-decoration-color:#8a979d66}.leaflet-control-attribution a:hover,.credit a:hover{color:#d5dde0!important}
 .leaflet-control-attribution .attr-full,.credit .attr-full{display:none}
 .leaflet-control-attribution.open,.credit.open{white-space:normal;max-width:calc(100vw - 32px)}
 .leaflet-control-attribution.open .attr-short,.credit.open .attr-short{display:none}
