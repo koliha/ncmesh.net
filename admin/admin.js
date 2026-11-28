@@ -218,7 +218,7 @@
     var btn = function (act, key, val, label) { return '<button class="btn small" type="button" data-act="' + act + '" data-' + key + '="' + esc(val) + '">' + label + "</button>"; };
     function table(sel, heads, rows, empty) {
       $(sel).innerHTML = "<thead><tr>" + heads.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
-        (rows.length ? rows.map(function (r) { return "<tr>" + r.map(function (c, i) { return '<td data-l="' + esc(heads[i].replace(/<[^>]+>/g, "")) + '">' + c + "</td>"; }).join("") + "</tr>"; }).join("")
+        (rows.length ? rows.map(function (r) { return "<tr>" + r.map(function (c, i) { return '<td data-l="' + esc(heads[i].replace(/<[^>]+>/g, "")) + '"><div>' + c + "</div></td>"; }).join("") + "</tr>"; }).join("")
           : '<tr><td colspan="' + heads.length + '" class="muted">' + empty + "</td></tr>") + "</tbody>";
     }
     function render(d) {
@@ -233,7 +233,7 @@
       }), "No radios banned.");
       table("#mq-blocks", ["Address", "Reason", "Until", ""], d.blocks.map(function (b) {
         return ['<span class="mono">' + esc(b.ip) + "</span>" + (b.owner || b.place ? "<small>" + esc([b.owner, b.place].filter(Boolean).join(" · ")) + "</small>" : ""),
-          esc(b.reason) + (b.tried || []).map(function (t) { return "<small>as " + esc(t.client || "(no client id)") + " · " + num(t.n) + "× · " + esc(t.why) + "</small>"; }).join("") +
+          esc(b.reason) + (b.tried || []).map(function (t) { return "<small>as " + esc(t.client || "(no client id)") + (t.rule === "login" ? ' with username "' + esc(t.username) + '"' : "") + " · " + num(t.n) + "×</small>"; }).join("") +
             "<small>" + esc(b.source) + " · " + esc(when(b.created_ts)) + "</small>", esc(when(b.expires_ts)), btn("unblock", "ip", b.ip, "Remove")];
       }), "No addresses blocked.");
       table("#mq-allow", ["Client id", "Note", "Added", ""], d.allow.map(function (a) {

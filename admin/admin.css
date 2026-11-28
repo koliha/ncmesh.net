@@ -69,6 +69,6 @@ code{font-size:.9em;background:#ffffff12;padding:0 4px;border-radius:4px}
  .vi-map{height:260px}
  /* tables fold into labeled rows */
  .tbl.rsp thead{display:none}.tbl.rsp tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}
- .tbl.rsp td{display:flex;gap:10px;border:0;padding:2px 4px}.tbl.rsp td:before{content:attr(data-l);opacity:.6;min-width:90px;flex:none}
+ .tbl.rsp td{display:flex;gap:10px;border:0;padding:2px 4px}.tbl.rsp td>div{min-width:0;flex:1}.tbl.rsp td:before{content:attr(data-l);opacity:.6;min-width:90px;flex:none}
  .tbl.rsp tr.vi-detail td:before{display:none}
 }
