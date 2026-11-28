@@ -120,6 +120,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
 .maplegend{position:absolute;z-index:450;left:12px;bottom:26px;padding:5px 12px;border-radius:999px;display:flex;flex-wrap:nowrap;gap:0 10px;font-size:12px;white-space:nowrap;max-width:calc(100% - 76px);overflow:hidden}
 .maplegend span{display:inline-flex;align-items:center}.maplegend .lines{gap:0 10px}.maplegend .lines[hidden]{display:none!important}
 .maplegend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.maplegend .lines i{width:13px;height:3px;border-radius:2px}
+.maplegend b{font-weight:inherit}.maplegend .short{display:none}
+@media(max-width:420px){.maplegend .lines b{display:none}.maplegend .lines{gap:0 2px}.maplegend .lines .short{display:inline;margin-left:2px}}
 .results{max-height:40vh;overflow:auto;margin-top:6px}.results button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #ffffff14;color:var(--text);font:15px Outfit;padding:8px 2px;cursor:pointer}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:6px;opacity:.9}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 .pop{font:14px/1.45 Outfit;min-width:220px}.pop b{font-size:16px;display:block;overflow-wrap:anywhere}.pop .muted{font-size:12px}
