@@ -1,9 +1,7 @@
 # ncmesh.net
 
-The NC Mesh website. `main` is live at https://ncmesh.net/ (pulled every 8 hours by `ncmesh_pull.sh`);
-branch `rewrite` is staged at https://ncmesh.net/dev/ (`ncmesh_dev_pull.sh`). Work on `rewrite`, check it on
-/dev/, then fast-forward `main`. All paths are relative, so the same files work under /dev/ and at the root;
-site.js adds the staging banner only under /dev/.
+The NC Mesh website, live at https://ncmesh.net/ from branch `main`. The live checkout /var/www/ncmesh is
+pulled every 8 hours by `ncmesh_pull.sh` (run it by hand to publish sooner).
 
 ## Layout
 

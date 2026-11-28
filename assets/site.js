@@ -55,12 +55,6 @@
   }
   function num(n) { return n == null ? "–" : n.toLocaleString("en-US"); }
 
-  /* staging copy under /dev/: say so (the live site is the same files at the root) */
-  if (/^\/dev\//.test(location.pathname)) {
-    var st = el("div", "stage", "Staging preview of the NC Mesh site.");
-    document.body.insertBefore(st, document.body.firstChild);
-  }
-
   /* menu */
   $$(".menu").forEach(function (b) {
     var nav = document.getElementById(b.getAttribute("aria-controls"));
