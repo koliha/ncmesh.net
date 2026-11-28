@@ -530,6 +530,11 @@ def api_admin_status(col):
 class H(BaseHTTPRequestHandler):
     server_version = 'ncmesh'
     def log_message(self, *a): pass
+    def finish(self):
+        try: super().finish()
+        finally:
+            import visitors
+            visitors.close_db()
     def do_POST(self):
         """Admin changes (the MQTT tab): only through nginx's password-protected /admin/api/, and only from the admin
         page itself (a plain form or fetch on another site can't post here)."""

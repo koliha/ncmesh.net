@@ -171,8 +171,10 @@ def _checks(broker, last_packet):
         u = _unit('ncmesh-mqtt-guard')
         import sqlite3
         c = sqlite3.connect('file:/var/lib/ncmesh/mqtt_auth.db?mode=ro', uri=True, timeout=5)
-        waiting = c.execute('select count(*) from events where posted=0').fetchone()[0]
-        nblocks = c.execute('select count(*) from blocks where active=1 and expires_ts>?', (time.time(),)).fetchone()[0]
+        try:
+            waiting = c.execute('select count(*) from events where posted=0').fetchone()[0]
+            nblocks = c.execute('select count(*) from blocks where active=1 and expires_ts>?', (time.time(),)).fetchone()[0]
+        finally: c.close()
         return u['state'] == 'active' and waiting < 20, '%s · %d firewall blocks · %d Discord posts waiting' % (u['state'], nblocks, waiting)
     slow = {'github': 600, 'discord': 600}   # outside APIs with rate limits: every 10 minutes, not every 2
     for key, label, fn in (('mqtt', 'MQTT broker', mqtt), ('collector', 'Data collector', collector), ('cloudflare', 'Cloudflare', cloudflare),

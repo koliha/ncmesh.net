@@ -70,6 +70,12 @@ def db():
         _db_local.c = c
     return c
 
+def close_db():
+    """The API's request threads call this when a request ends: a connection left to a dead thread waits for the garbage
+    collector (it is in a reference cycle through its statement cache), and the open files run out."""
+    c = getattr(_db_local, 'c', None)
+    if c is not None: _db_local.c = None; c.close()
+
 def _addr(s):
     try: return ipaddress.ip_address((s or '').strip())
     except ValueError: return None

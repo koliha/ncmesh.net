@@ -57,6 +57,12 @@ def db():
         _local.c = c
     return c
 
+def close_db():
+    """Each request runs in its own thread: close its connection when the request ends. (A connection is in a reference
+    cycle through its statement cache, so a dead thread's one waits for the garbage collector, and the open files ran out.)"""
+    c = getattr(_local, 'c', None)
+    if c is not None: _local.c = None; c.close()
+
 def setup():
     db().executescript(SCHEMA)
     if 'removed_ts' not in {r[1] for r in db().execute('pragma table_info(blocks)')}:
@@ -235,6 +241,9 @@ CHECK = Checker()
 class H(BaseHTTPRequestHandler):
     server_version = 'ncmesh-mqtt-auth'
     def log_message(self, *a): pass
+    def finish(self):
+        try: super().finish()
+        finally: close_db()
     def answer(self, ok):
         body = b'ok' if ok else b'no'
         self.send_response(200 if ok else 403)

@@ -164,8 +164,10 @@ def radio(node):
     import sqlite3
     try:
         c = sqlite3.connect('file:%s?mode=ro' % NC_DB, uri=True, timeout=5)
-        r = c.execute('select long_name, short_name from nodes where id=?', (int(node[1:], 16),)).fetchone()
-        ips = [x[0] for x in c.execute('select ip from mqtt_sessions where node=? group by ip order by max(end_ts) desc limit 3', (node,))]
+        try:
+            r = c.execute('select long_name, short_name from nodes where id=?', (int(node[1:], 16),)).fetchone()
+            ips = [x[0] for x in c.execute('select ip from mqtt_sessions where node=? group by ip order by max(end_ts) desc limit 3', (node,))]
+        finally: c.close()
         return ((r[0] or r[1]) if r else None), ips
     except Exception:
         return None, []
