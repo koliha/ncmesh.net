@@ -263,9 +263,13 @@
     var wanted = full ? new URLSearchParams(location.search).get("node") : null;
     function name(id) { var n = byId[id]; return n ? n.long || n.short || id : id; }
     function where(id) { var n = byId[id]; return n && n.lat != null ? [n.lat, n.lon] : null; }
+    var narrow = function () { return window.innerWidth <= 1000; };
     function goTo(id, openPanel) {
       var m = markers[id];
-      if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 11)); m.openPopup(); }
+      if (m) {
+        map.setView(m.getLatLng(), Math.max(map.getZoom(), 11));
+        if (!(openPanel && narrow())) m.openPopup();   // on phones the panel takes the popup's place
+      }
       if (openPanel && panel) details(id);
     }
     function draw() {
@@ -328,6 +332,7 @@
     /* detail panel (map page) */
     function details(id) {
       if (!panel) return;
+      if (narrow()) map.closePopup();
       panel.hidden = false; panel.textContent = ""; panel.appendChild(el("p", "muted", "Loading…"));
       if (history.replaceState) history.replaceState(null, "", "?node=" + id);
       get("node?id=" + encodeURIComponent(id)).then(function (d) { render(d); })
@@ -428,15 +433,17 @@
           });
           r.appendChild(p);
         });
-        var b = el("button", "small", "Show route on map"); b.type = "button";
-        b.addEventListener("click", function () {
-          focus.clearLayers();
-          var pts = tr.fwd[0].map(where).filter(Boolean);
-          if (pts.length < 2) { b.textContent = "Not enough of this route has positions"; return; }
-          var pl = L.polyline(pts, { pane: "focus", color: "#ffffff", weight: 3, dashArray: "6 6" }).addTo(focus);
-          map.fitBounds(pl.getBounds(), { padding: [40, 40] });
-        });
-        r.appendChild(b);
+        var pts = tr.fwd[0].map(where).filter(Boolean);
+        if (pts.length >= 2) {   // only when at least two radios on the route have positions
+          var b = el("button", "small", "Show route on map"); b.type = "button";
+          b.addEventListener("click", function () {
+            focus.clearLayers();
+            var pl = L.polyline(pts, { pane: "focus", color: "#ffffff", weight: 3, dashArray: "6 6" }).addTo(focus);
+            map.fitBounds(pl.getBounds(), { padding: [40, 40] });
+            if (narrow()) panel.hidden = true;
+          });
+          r.appendChild(b);
+        }
         s5.appendChild(r);
       });
       panel.scrollTop = 0;
