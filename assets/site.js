@@ -142,10 +142,9 @@
         }
         var fresh = list.filter(function (m) { return m.id > newest; });
         if (!reset && fresh.length) { var e = $(".empty", feed); if (e) e.remove(); }
-        for (var i = fresh.length - 1; i >= 0; i--) {
-          var row = msgEl(fresh[i], d.now);
-          if (reset) feed.appendChild(row); else feed.insertBefore(row, feed.firstChild);
-        }
+        /* newest on top: the list comes newest first; new arrivals go in above, oldest of them first */
+        if (reset) fresh.forEach(function (m) { feed.appendChild(msgEl(m, d.now)); });
+        else for (var i = fresh.length - 1; i >= 0; i--) feed.insertBefore(msgEl(fresh[i], d.now), feed.firstChild);
         if (list.length) { newest = Math.max(newest, list[0].id); if (!oldest || reset) oldest = list[list.length - 1].id; }
         if (reset) lastRx = 0;
         if (list.length) lastRx = Math.max(lastRx, list[0].rx);
