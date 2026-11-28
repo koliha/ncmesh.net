@@ -18,8 +18,7 @@ LOG = '/var/log/mosquitto/mosquitto.log'
 TOKEN_FILE = '/etc/ncmesh/discord.env'
 CHANNEL = os.environ.get('NCMESH_BANS_CHANNEL', '1426644557919158363')   # #mqtt-bans
 NC_DB = '/var/lib/ncmesh/ncmesh.db'
-STRIKES, WINDOW, AUTO_HOURS = 20, 600, 24   # 20 refusals in 10 minutes...
-SLOW_STRIKES, SLOW_WINDOW = 30, 3600        # ...or 30 in an hour (the ones that retry once a minute, rob 11-28)
+STRIKES, WINDOW, AUTO_HOURS = 10, 900, 24   # rob 11-28: "10 bad logins in 15 minutes or less" -> blocked a day
 TABLE = 'ncmesh_mqtt'
 CONNECT = re.compile(r'^(\d+): New client connected from \[?([0-9a-fA-F.:]+?)\]?:(\d+) as (\S+) \(')
 NEWCONN = re.compile(r'^(\d+): New connection from \[?([0-9a-fA-F.:]+?)\]?:(\d+) on port')
@@ -117,14 +116,13 @@ def fill_ips():
         if hit: A.db().execute('update refusals set ip=? where id=?', (hit[0], r['id']))
 
 def strikes():
-    """Block an address with STRIKES refusals in WINDOW, or SLOW_STRIKES in SLOW_WINDOW (refusals that count only, and
-    after a manual unblock only the ones since)."""
+    """Block an address with STRIKES refusals that count in WINDOW (after a manual unblock, only the ones since)."""
     t = time.time()
     marks = ','.join('?' * len(A.STRIKE_RULES))
     active = {b['ip'] for b in A.blocks()}
-    removed = {r['ip']: r['removed_ts'] for r in A.db().execute('select ip, removed_ts from blocks where active=0 and removed_ts>?', (t - SLOW_WINDOW,))}
+    removed = {r['ip']: r['removed_ts'] for r in A.db().execute('select ip, removed_ts from blocks where active=0 and removed_ts>?', (t - WINDOW,))}
     rows = A.db().execute('select ip, ts, n, rule, client from refusals where ip is not null and last_ts>? and rule in (%s)' % marks,
-                          (t - SLOW_WINDOW,) + A.STRIKE_RULES).fetchall()
+                          (t - WINDOW,) + A.STRIKE_RULES).fetchall()
     by = {}
     for r in rows:
         if r['ip'] in active or r['ts'] <= removed.get(r['ip'], 0): continue
@@ -132,11 +130,8 @@ def strikes():
     for ip, rs in by.items():
         a = ipaddress.ip_address(ip)
         if a.is_private or a.is_loopback: continue
-        fast = sum(r['n'] for r in rs if r['ts'] > t - WINDOW)
-        slow = sum(r['n'] for r in rs)
-        if fast >= STRIKES: n, mins = fast, WINDOW // 60
-        elif slow >= SLOW_STRIKES: n, mins = slow, SLOW_WINDOW // 60
-        else: continue
+        n = sum(r['n'] for r in rs if r['ts'] > t - WINDOW); mins = WINDOW // 60
+        if n < STRIKES: continue
         why = '; '.join(A.RULES.get(x, x) for x in sorted({r['rule'] for r in rs}))
         clients = list(dict.fromkeys(r['client'] for r in rs))[:5]
         A.block(ip, AUTO_HOURS, '%d refusals in %d minutes: %s' % (n, mins, why), source='automatic', clients=clients)
