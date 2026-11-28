@@ -81,7 +81,7 @@
   function msgEl(m, now) {
     var row = el("div", "msg");
     row.appendChild(el("div", "av", m.short || m.from.slice(-4)));
-    var body = el("div");
+    var body = el("div", "body");
     var meta = el("div", "meta");
     meta.appendChild(el("span", "who", m.long || m.from));
     meta.appendChild(el("span", "ch", m.ch));
@@ -180,11 +180,14 @@
         var m = L.circleMarker([n.lat, n.lon], {
           radius: k === "router" ? 7 : 5.5, color: "#081318", weight: 1.5, fillColor: COLOR[k], fillOpacity: .95
         });
-        m.bindPopup(function () { return popup(n, now); });
+        m.bindPopup(function () { return popup(n, now); }, { autoPanPaddingTopLeft: L.point(12, ctl ? ctl.offsetHeight + 24 : 12) });
         m.addTo(layer); shown++;
         if (res && q && shown <= 30) {
           var b = el("button", null, (n.long || n.id) + (n.short ? " (" + n.short + ")" : ""));
-          b.addEventListener("click", function () { map.setView([n.lat, n.lon], 12); m.openPopup(); });
+          b.addEventListener("click", function () {
+            res.textContent = ""; $("input", ctl).blur();
+            map.setView([n.lat, n.lon], 12); m.openPopup();
+          });
           res.appendChild(b);
         }
       });

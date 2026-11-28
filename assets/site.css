@@ -48,7 +48,7 @@ footer p{margin:0;opacity:.55}
 .feed{overflow:auto;padding:0 16px 8px;flex:1}
 .msg{display:flex;gap:10px;padding:10px 0;border-top:1px solid #ffffff14}
 .av{flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2f6b5a,var(--green));color:#06210a;font:700 10px Outfit;display:grid;place-items:center;overflow:hidden;text-align:center;line-height:1}
-.msg>div{min-width:0;flex:1}
+.msg .body{min-width:0;flex:1}
 .meta{font-size:12px;opacity:.75;display:flex;gap:4px 8px;flex-wrap:wrap}.who{font-weight:500;opacity:1;overflow-wrap:anywhere}.ch{color:var(--green2)}
 .txt{overflow-wrap:anywhere;font-size:15px;line-height:1.4;white-space:pre-wrap}
 .empty{padding:20px 0;opacity:.7;font-weight:300}
