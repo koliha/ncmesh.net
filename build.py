@@ -36,7 +36,7 @@ def page(path, title, desc, layout, uses_map):
     src = parts(open('src/%s.html' % (path.strip('/') or 'index')).read())
     fix = lambda s: s.replace('href="../', 'href="%s' % root) if root else s.replace('href="../', 'href="')
     links = ''.join('<a href="%s%s"%s>%s</a>' % (root, p, ' aria-current="page"' if p == path else '', t) for p, t in NAV)
-    header = ('<header class="bar g"><a class="logo" href="%s"><img src="%simages/ncmesh.jpg" alt="NC Mesh home" width="88" height="44"></a>'
+    header = ('<header class="bar g"><a class="logo" href="%s"><img src="%simages/ncmesh.jpg" alt="NC Mesh home" width="122" height="44"></a>'
               '<button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>'
               '<nav id="nav">%s<a class="pill" href="%s">Discord</a></nav></header>' % (root or './', root, links, DISCORD))
     footer = ('<footer><nav>%s<a href="%s">Discord</a></nav><p>NC Mesh · built by volunteers across North Carolina</p></footer>'
