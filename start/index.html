@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Get started · NC Mesh</title><link rel="icon" href="../favicon.ico">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#081318">
+<title>Get started · NC Mesh</title><meta name="description" content="Set up a Meshtastic radio for NC Mesh: every setting, for iPhone and Android.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css">
-</head><body class="page">
-<div class="stage">Staging draft. The orange tag marks the one thing still to test.</div>
-<header class="bar g"><a href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh"></a><nav><a href="./">Get started</a><a href="../#map">Map</a><a href="../#air">Messages</a><a href="#">Devices</a><a href="#">Server status</a></nav><a class="pill" href="https://discord.gg/AUjz5RGGVu">Discord</a></header>
-<div class="gwrap">
-<aside class="toc g"><b>On this page</b><a href="#radio">1. Get a radio</a><a href="#app">2. Install the app</a><a href="#fast">3. The quick way</a><a href="#settings">4. Every setting</a><a href="#hello">5. Say hello</a><a href="#home">A radio at home</a><a href="#fix">If something is off</a></aside>
-<main class="guide">
-<h1 class="cond">Get on the air</h1>
+<script src="../assets/site.js" defer></script>
+</head><body class="inner">
+<div class="stage">Staging preview of the new NC Mesh site.</div>
+<header class="bar g"><a class="logo" href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh home" width="88" height="44"></a><button class="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="../start/" aria-current="page">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/">Status</a><a href="../about/">About</a><a class="pill" href="https://discord.gg/AUjz5RGGVu">Discord</a></nav></header><div class="gwrap"><details class="toc g"><summary>On this page</summary><a href="#radio">1. Get a radio</a><a href="#app">2. Install the app</a><a href="#fast">3. The quick way</a><a href="#settings">4. Every setting</a><a href="#hello">5. Say hello</a><a href="#home">A radio at home</a><a href="#fix">If something is off</a>
+</details><main class="guide" id="main"><h1 class="cond">Get on the air</h1>
 <p class="lead">Out of the box, a Meshtastic radio set to the United States already talks to ours. These steps add our NCMesh channel and our server, so you reach the whole state even when nobody is in range yet.</p>
 
 <h2 class="cond" id="radio">1. Get a radio</h2>
@@ -47,6 +47,5 @@
 <p>These come up most often in our Discord.</p>
 <details class="fix g"><summary>I only see half of a conversation</summary><div><p>Check LoRa: Ignore MQTT off and OK to MQTT on. Then check that Uplink and Downlink are on for LongFast and NCMesh.</p></div></details><details class="fix g"><summary>My Wi-Fi radio never connects to the server</summary><div><p>Turn <b>Proxy to client off</b>. It is only for radios that borrow your phone&rsquo;s internet over Bluetooth. Use a 2.4 GHz network (many radios cannot join one that shares a name with 5 GHz), and know that some work or office firewalls block the MQTT port (1883).</p></div></details><details class="fix g"><summary>Wi-Fi is on and now the app will not connect over Bluetooth</summary><div><p>Most Wi-Fi radios do one or the other. Connect the app to the radio over your network by its IP address instead.</p></div></details><details class="fix g"><summary>Messages say &ldquo;Max retransmissions reached&rdquo;</summary><div><p>No one acknowledged them. Either no radio heard you, or your MQTT settings are off. Run through LoRa, Channels and MQTT again. Someone on LongFast answers most test messages.</p></div></details><details class="fix g"><summary>I am not on the map</summary><div><p>Give it 15 minutes. Map reporting must be on. If your radio has no GPS, the Meshtastic app needs location permission on your phone, or nothing gets sent.</p></div></details><details class="fix g"><summary>I see nobody nearby</summary><div><p>You may be in a radio hole. A hill or a few miles of trees is enough. MQTT keeps you on the state mesh until someone near you puts up a node, or you put one up high yourself. Height beats a bigger antenna.</p></div></details><details class="fix g"><summary>I changed my channels and everyone disappeared</summary><div><p>LongFast must be the first channel; the first channel sets the frequency. Put it back first, check the frequency slot (20 on Android, 0 on iPhone), and reboot the radio.</p></div></details><details class="fix g"><summary>&ldquo;Public key mismatch&rdquo; after a factory reset</summary><div><p>Your phone remembers the old keys. On Android, clear the Meshtastic app&rsquo;s storage (Settings, Apps, Meshtastic, Storage). Your radio keeps its settings.</p></div></details><details class="fix g"><summary>Too many &ldquo;new node&rdquo; notifications</summary><div><p>On Android, open the Meshtastic app&rsquo;s notification settings and turn off the New node category, leaving Messages on. If you do not see categories, look under Notifications, Advanced.</p></div></details><details class="fix g"><summary>It worked, then stopped after an update</summary><div><p>Back up your settings in the app, do a full erase and flash, then restore the backup. Channels may need to be added again.</p></div></details><details class="fix g"><summary>I can receive but not send</summary><div><p>Ask in our Discord with your node ID (it starts with !). Our server blocks some clients automatically, and we will look.</p></div></details>
 <p style="margin-top:22px">Still stuck? Post a screenshot of your settings in our <a href="https://discord.gg/AUjz5RGGVu">Discord</a>. Someone will help.</p>
-</main></div>
-<footer>NC Mesh · built by volunteers across North Carolina</footer>
+</main></div><footer><nav><a href="../start/">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/">Status</a><a href="../about/">About</a><a href="https://discord.gg/AUjz5RGGVu">Discord</a></nav><p>NC Mesh · built by volunteers across North Carolina</p></footer>
 </body></html>

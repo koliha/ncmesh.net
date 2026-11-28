@@ -1,0 +1,35 @@
+<h1 class="cond">Server status</h1>
+<p class="lead">We run the MQTT server that links NC Mesh radios across the state. Here is how it is doing, and who is blocked from it and why.</p>
+<div class="cards">
+<div class="g"><h3>MQTT server</h3><p><span data-online class="ok">● mqtt.ncmesh.net</span><br>Up <span data-stat="uptime">–</span><br><span data-stat="clients">–</span> connections right now</p></div>
+<div class="g"><h3>Radios</h3><p><span data-stat="nodes24">–</span> heard today<br><span data-stat="nodes7">–</span> heard this week<br><span data-stat="gateways">–</span> linked to the server today</p></div>
+<div class="g"><h3>Traffic</h3><p><span data-stat="msgs24">–</span> messages in 24 hours<br>Last packet <span data-stat="lastpacket">–</span></p></div>
+</div>
+
+<h2 class="cond">The last 48 hours</h2>
+<p class="prose" style="font-weight:300">Packets our server passed along each hour.</p>
+<div class="bars g" data-bars data-status></div>
+
+<h2 class="cond">Connect a radio or app</h2>
+<table class="set g"><thead><tr><th>Setting</th><th>Value</th><th>Note</th></tr></thead><tbody>
+<tr><td>Address</td><td><code>mqtt.ncmesh.net</code></td><td>Port 1883, TLS off</td></tr>
+<tr><td>Username</td><td><code>meshdev</code></td><td>Public on purpose; everyone shares it.</td></tr>
+<tr><td>Password</td><td><code>large4cats</code></td><td></td></tr>
+<tr><td>Root topic</td><td><code>msh/US</code></td><td>The rest of the settings are in the <a href="../start/#mqtt">setup guide</a>.</td></tr>
+</tbody></table>
+
+<h2 class="cond" id="bans">Ban list</h2>
+<div class="prose" data-bans><p class="muted">Loading…</p></div>
+<div class="prose">
+<h3>How bans work</h3>
+<p><b>Bridges are blocked automatically.</b> Connecting another MQTT server to ours as a bridge (often the whole public Meshtastic server) floods every radio with more messages than it can handle. The address that tries it is blocked.</p>
+<p><b>Radios are blocked by hand,</b> only for flooding or abuse.</p>
+<p>Blocked by mistake, or can you receive but not send? Ask in our <a href="https://discord.gg/AUjz5RGGVu">Discord</a> with your node ID (it starts with <code>!</code>).</p>
+</div>
+
+<h2 class="cond">What is on the air</h2>
+<div class="cards">
+<div class="g"><h3>Radios</h3><ul class="rows" data-list="hardware" data-max="10"><li class="muted">Loading…</li></ul></div>
+<div class="g"><h3>Roles</h3><ul class="rows" data-list="roles"><li class="muted">Loading…</li></ul></div>
+<div class="g"><h3>Firmware</h3><ul class="rows" data-list="firmware"><li class="muted">Loading…</li></ul></div>
+</div>

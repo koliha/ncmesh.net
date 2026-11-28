@@ -1,0 +1,21 @@
+[Unit]
+Description=NC Mesh site data service (MQTT collector + JSON API)
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+User=ncmesh
+Group=ncmesh
+Environment=NCMESH_DB=/var/lib/ncmesh/ncmesh.db NCMESH_PORT=8088
+ExecStart=/opt/ncmesh-venv/bin/python /var/www/ncmesh-dev/server/ncmesh_api.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ncmesh
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

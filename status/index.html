@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#081318">
+<title>Server status · NC Mesh</title><meta name="description" content="Status of the NC Mesh MQTT server, and its ban list.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js" defer></script>
+</head><body class="inner">
+<div class="stage">Staging preview of the new NC Mesh site.</div>
+<header class="bar g"><a class="logo" href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh home" width="88" height="44"></a><button class="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="../start/">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/" aria-current="page">Status</a><a href="../about/">About</a><a class="pill" href="https://discord.gg/AUjz5RGGVu">Discord</a></nav></header><main class="wrap" id="main"><h1 class="cond">Server status</h1>
+<p class="lead">We run the MQTT server that links NC Mesh radios across the state. Here is how it is doing, and who is blocked from it and why.</p>
+<div class="cards">
+<div class="g"><h3>MQTT server</h3><p><span data-online class="ok">● mqtt.ncmesh.net</span><br>Up <span data-stat="uptime">–</span><br><span data-stat="clients">–</span> connections right now</p></div>
+<div class="g"><h3>Radios</h3><p><span data-stat="nodes24">–</span> heard today<br><span data-stat="nodes7">–</span> heard this week<br><span data-stat="gateways">–</span> linked to the server today</p></div>
+<div class="g"><h3>Traffic</h3><p><span data-stat="msgs24">–</span> messages in 24 hours<br>Last packet <span data-stat="lastpacket">–</span></p></div>
+</div>
+
+<h2 class="cond">The last 48 hours</h2>
+<p class="prose" style="font-weight:300">Packets our server passed along each hour.</p>
+<div class="bars g" data-bars data-status></div>
+
+<h2 class="cond">Connect a radio or app</h2>
+<table class="set g"><thead><tr><th>Setting</th><th>Value</th><th>Note</th></tr></thead><tbody>
+<tr><td>Address</td><td><code>mqtt.ncmesh.net</code></td><td>Port 1883, TLS off</td></tr>
+<tr><td>Username</td><td><code>meshdev</code></td><td>Public on purpose; everyone shares it.</td></tr>
+<tr><td>Password</td><td><code>large4cats</code></td><td></td></tr>
+<tr><td>Root topic</td><td><code>msh/US</code></td><td>The rest of the settings are in the <a href="../start/#mqtt">setup guide</a>.</td></tr>
+</tbody></table>
+
+<h2 class="cond" id="bans">Ban list</h2>
+<div class="prose" data-bans><p class="muted">Loading…</p></div>
+<div class="prose">
+<h3>How bans work</h3>
+<p><b>Bridges are blocked automatically.</b> Connecting another MQTT server to ours as a bridge (often the whole public Meshtastic server) floods every radio with more messages than it can handle. The address that tries it is blocked.</p>
+<p><b>Radios are blocked by hand,</b> only for flooding or abuse.</p>
+<p>Blocked by mistake, or can you receive but not send? Ask in our <a href="https://discord.gg/AUjz5RGGVu">Discord</a> with your node ID (it starts with <code>!</code>).</p>
+</div>
+
+<h2 class="cond">What is on the air</h2>
+<div class="cards">
+<div class="g"><h3>Radios</h3><ul class="rows" data-list="hardware" data-max="10"><li class="muted">Loading…</li></ul></div>
+<div class="g"><h3>Roles</h3><ul class="rows" data-list="roles"><li class="muted">Loading…</li></ul></div>
+<div class="g"><h3>Firmware</h3><ul class="rows" data-list="firmware"><li class="muted">Loading…</li></ul></div>
+</div>
+</main><footer><nav><a href="../start/">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/">Status</a><a href="../about/">About</a><a href="https://discord.gg/AUjz5RGGVu">Discord</a></nav><p>NC Mesh · built by volunteers across North Carolina</p></footer>
+</body></html>

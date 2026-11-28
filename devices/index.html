@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#081318">
+<title>Radios · NC Mesh</title><meta name="description" content="Which Meshtastic radios to get for NC Mesh, and where to put them.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js" defer></script>
+</head><body class="inner">
+<div class="stage">Staging preview of the new NC Mesh site.</div>
+<header class="bar g"><a class="logo" href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh home" width="88" height="44"></a><button class="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="../start/">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/" aria-current="page">Radios</a><a href="../status/">Status</a><a href="../about/">About</a><a class="pill" href="https://discord.gg/AUjz5RGGVu">Discord</a></nav></header><div class="gwrap"><details class="toc g"><summary>On this page</summary><a href="#pick">Pick by how you will use it</a><a href="#chips">Two kinds of radio</a><a href="#buy">Buy or build</a><a href="#flash">Firmware</a><a href="#place">Where to put it</a><a href="#here">What people here run</a>
+</details><main class="guide" id="main"><h1 class="cond">Radios</h1>
+<p class="lead">Any radio that runs Meshtastic joins NC Mesh. The right one depends on whether it rides in your pocket, sits on your desk, or lives on a roof.</p>
+
+<h2 class="cond" id="pick">Pick by how you will use it</h2>
+<div class="cards two">
+<div class="g"><h3>In your pocket</h3><p>Small, with a built-in battery that lasts days. Pairs with your phone over Bluetooth. Good first radios: the Seeed T1000-E (credit-card size, with GPS) and the LILYGO T-Echo (has a screen).</p></div>
+<div class="g"><h3>At home, on Wi-Fi</h3><p>Boards with Wi-Fi, like the Heltec V3 or V4, LILYGO T-Beam or Station G2, can link your home to our server without a phone. That one radio then carries the server&rsquo;s traffic to your other radios over the air.</p></div>
+<div class="g"><h3>Up high, on solar</h3><p>Low-power boards such as the RAK WisBlock 4631, Heltec T114 or a Seeed solar node run for days on a small panel and battery. A radio up high helps everyone around you.</p></div>
+<div class="g"><h3>With a keyboard</h3><p>The LILYGO T-Deck has a screen and a small keyboard, so you can send messages without a phone at all.</p></div>
+</div>
+
+<h2 class="cond" id="chips">Two kinds of radio</h2>
+<div class="prose">
+<p><b>nRF52 radios</b> (RAK WisBlock, T-Echo, T1000-E, T114 and others) sip power. They are the pick for anything on a battery or a solar panel. They have no Wi-Fi.</p>
+<p><b>ESP32 radios</b> (Heltec V3 and V4, T-Beam, Station G2, T-Deck and others) use more power but have Wi-Fi, so one makes a good home link to our server. Most can use Wi-Fi or Bluetooth, not both at once.</p>
+</div>
+
+<h2 class="cond" id="buy">Buy or build</h2>
+<div class="prose">
+<p>A ready-made pocket radio costs about $70. If you can solder or just plug boards together, you can build one for about $35. A finished solar node with case, panel and battery runs $100 to $200.</p>
+<p>Many people around here buy from the makers&rsquo; own stores, Amazon, Etsy or eBay; the cases on Etsy and eBay are often 3D printed by other hobbyists. Before you buy, check that the radio is the 915 MHz (US) version, not 868 or 433 MHz.</p>
+<p>The official <a href="https://meshtastic.org/docs/hardware/devices/">Meshtastic device list</a> covers every supported radio. Our Discord&rsquo;s hardware, solar, antennas and enclosures channels are full of builds and advice.</p>
+</div>
+
+<h2 class="cond" id="flash">Firmware</h2>
+<div class="prose">
+<p>Most radios arrive with Meshtastic on them. To install or update it, use the official <a href="https://flasher.meshtastic.org/">web flasher</a> in Chrome or Edge with the radio plugged in by USB. Stay on the stable releases unless you like testing.</p>
+<p>Updating? Back up your settings in the app first. If anything acts strangely afterwards, a full erase and reflash, then restoring the backup, fixes most problems.</p>
+</div>
+
+<h2 class="cond" id="place">Where to put it</h2>
+<div class="prose">
+<p>Height beats a bigger antenna. A radio in an upstairs window, an attic or on a roof vent pipe will reach far more than the same radio on a desk. In our hills, a high-gain antenna close to the ground can even make things worse.</p>
+<p>Once a radio is up high and outside, look at the <a href="../about/#roles">roles</a>: a well-placed home radio can be Client Base, and only true tower or mountain sites should be Routers.</p>
+</div>
+
+<h2 class="cond" id="here">What people here run</h2>
+<p class="prose" style="font-weight:300">Radios heard by our server in the last 7 days, counted live.</p>
+<ul class="rows g" style="padding:6px 18px" data-list="hardware" data-max="20"><li class="muted">Loading…</li></ul>
+</main></div><footer><nav><a href="../start/">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/">Status</a><a href="../about/">About</a><a href="https://discord.gg/AUjz5RGGVu">Discord</a></nav><p>NC Mesh · built by volunteers across North Carolina</p></footer>
+</body></html>

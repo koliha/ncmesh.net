@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#081318">
+<title>About · NC Mesh</title><meta name="description" content="What NC Mesh is, how it works, and good habits on the mesh.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js" defer></script>
+</head><body class="inner">
+<div class="stage">Staging preview of the new NC Mesh site.</div>
+<header class="bar g"><a class="logo" href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh home" width="88" height="44"></a><button class="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="../start/">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/">Status</a><a href="../about/" aria-current="page">About</a><a class="pill" href="https://discord.gg/AUjz5RGGVu">Discord</a></nav></header><div class="gwrap"><details class="toc g"><summary>On this page</summary><a href="#what">What NC Mesh is</a><a href="#how">How it works</a><a href="#mqtt">Our MQTT server</a><a href="#roles">Roles</a><a href="#good">Good habits</a><a href="#ham">Ham mode</a><a href="#meshcore">MeshCore</a><a href="#site">What this site shows</a><a href="#contact">Contact</a>
+</details><main class="guide" id="main"><h1 class="cond">About NC Mesh</h1>
+<p class="lead">A statewide network of small radios, run by the people who own them. Open to anyone in North Carolina, no permission needed.</p>
+
+<h2 class="cond" id="what">What NC Mesh is</h2>
+<div class="prose">
+<p>NC Mesh is a community building one Meshtastic mesh across North Carolina, from pocket radios to solar nodes on rooftops and towers. It is for everyday chat, for getting out of the woods, and for when storms take out power and cell service.</p>
+<p>There is no company behind it and no bill. Volunteers run the server, this site and the <a href="https://discord.gg/AUjz5RGGVu">Discord</a>.</p>
+</div>
+
+<h2 class="cond" id="how">How it works</h2>
+<div class="prose">
+<p>Each radio repeats what it hears, so a message hops from radio to radio until it reaches everyone in range. Every Meshtastic radio in the state shares the same frequency (906.875 MHz) and the default <b>LongFast</b> settings, so a new radio set to the United States hears the mesh right away.</p>
+<p>On top of LongFast we add one more open channel, <b>NCMesh</b>, for talk across the state. Both use the published default key, so anyone can read them. Direct messages between two radios are encrypted.</p>
+</div>
+
+<h2 class="cond" id="mqtt">Our MQTT server</h2>
+<div class="prose">
+<p>Radio alone cannot cover the state yet. Our MQTT server at <code>mqtt.ncmesh.net</code> links pockets of radios over the internet, so a radio in Raleigh can reach one in Asheville in two hops instead of seven, and a pocket radio stays on the mesh wherever your phone has signal.</p>
+<p>Some groups avoid MQTT to push everyone toward building radio coverage. We want that coverage too, but while the gaps are wide, the server keeps people connected. It carries only North Carolina traffic, so your node list stays local and spam from elsewhere stays out.</p>
+<p>The login is public on purpose. <a href="../start/#mqtt">Set it up</a>, or see the <a href="../status/">server status and ban list</a>.</p>
+</div>
+
+<h2 class="cond" id="roles">Roles</h2>
+<table class="set g"><thead><tr><th>Where the radio is</th><th>Role</th><th>Why</th></tr></thead><tbody>
+<tr><td>In your pocket or bag</td><td>Client or Client Mute</td><td>You send and receive; Client Mute does not repeat for others.</td></tr>
+<tr><td>Indoors at home</td><td>Client Mute</td><td>A radio inside a house rarely helps others and only adds airtime.</td></tr>
+<tr><td>Upstairs window, attic, roof</td><td>Client, or Client Base</td><td>Client Base repeats for your own favorited radios first.</td></tr>
+<tr><td>Tower or mountain top</td><td>Router</td><td>Routers always repeat first. In the wrong place one cuts off other paths, so keep this for sites that truly cover a wide area.</td></tr>
+</tbody></table>
+
+<h2 class="cond" id="good">Good habits</h2>
+<div class="prose"><ul>
+<li><b>Hops: 5.</b> Use the fewest hops that reach people. Extra hops do not add range, they add traffic for everyone.</li>
+<li><b>Broadcasts once an hour.</b> Node info, position and map reports every hour are plenty. A radio that is not moving does not need to repeat where it is.</li>
+<li><b>Position flags:</b> altitude, satellites and timestamp only. Every extra field is airtime.</li>
+<li><b>Fix your placement before adding power or hops.</b> Height does more than anything else.</li>
+<li><b>Do not bridge other servers into ours.</b> It floods the mesh, and it is blocked automatically.</li>
+</ul></div>
+
+<h2 class="cond" id="ham">Ham mode</h2>
+<div class="prose">
+<p>Licensed amateur operators can turn on Licensed Operator mode for more power. It turns off encryption, sends your call sign every 10 minutes, and stops your radio from passing on encrypted messages for everyone else. Unless you need it, leave it off.</p>
+</div>
+
+<h2 class="cond" id="meshcore">MeshCore</h2>
+<div class="prose">
+<p>MeshCore is a different mesh platform. Some of our members run it too, and it has its own channels in our Discord. It does not talk to Meshtastic radios, it does not use our MQTT server, and it does not show on this map. NC Mesh runs on Meshtastic.</p>
+</div>
+
+<h2 class="cond" id="site">What this site shows</h2>
+<div class="prose">
+<p>The map and messages come from what radios send to our MQTT server on the open channels. The map shows each radio&rsquo;s latest position only, as precise as its owner chose; there is no location history. Messages on LongFast and NCMesh are kept 30 days. Radios not heard for 30 days drop off.</p>
+</div>
+
+<h2 class="cond" id="contact">Contact</h2>
+<div class="prose">
+<p>The quickest way to reach us is the <a href="https://discord.gg/AUjz5RGGVu">Discord</a>. You can also email <a href="mailto:info@ncmesh.net">info@ncmesh.net</a>.</p>
+</div>
+</main></div><footer><nav><a href="../start/">Get started</a><a href="../map/">Map</a><a href="../messages/">Messages</a><a href="../devices/">Radios</a><a href="../status/">Status</a><a href="../about/">About</a><a href="https://discord.gg/AUjz5RGGVu">Discord</a></nav><p>NC Mesh · built by volunteers across North Carolina</p></footer>
+</body></html>

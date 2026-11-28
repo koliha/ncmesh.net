@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Build the static pages from src/*.html: shared head, header and footer.
+Run after editing anything in src/ or the page list, then commit the output."""
+import html, os
+
+STAGE = '<div class="stage">Staging preview of the new NC Mesh site.</div>'
+DISCORD = 'https://discord.gg/AUjz5RGGVu'
+NAV = [('start/', 'Get started'), ('map/', 'Map'), ('messages/', 'Messages'), ('devices/', 'Radios'), ('status/', 'Status'), ('about/', 'About')]
+LEAFLET = ('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">'
+           '<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>')
+# path, title, description, layout, uses map
+PAGES = [
+    ('', 'NC Mesh', 'A statewide text network North Carolinians run themselves, on small radios.', 'home', True),
+    ('start/', 'Get started', 'Set up a Meshtastic radio for NC Mesh: every setting, for iPhone and Android.', 'toc', False),
+    ('map/', 'Map', 'Live map of NC Mesh radios.', 'map', True),
+    ('messages/', 'Messages', 'Messages on LongFast and NCMesh from the last 30 days.', 'plain msgpage', False),
+    ('devices/', 'Radios', 'Which Meshtastic radios to get for NC Mesh, and where to put them.', 'toc', False),
+    ('status/', 'Server status', 'Status of the NC Mesh MQTT server, and its ban list.', 'plain', False),
+    ('about/', 'About', 'What NC Mesh is, how it works, and good habits on the mesh.', 'toc', False),
+]
+
+def parts(text):
+    out, key = {}, 'main'
+    for line in text.splitlines(keepends=True):
+        s = line.strip()
+        if s.startswith('<!-- ') and s.endswith(' -->') and ' ' not in s[5:-4]:
+            key = s[5:-4]; out[key] = ''; continue
+        out[key] = out.get(key, '') + line
+    return out
+
+def page(path, title, desc, layout, uses_map):
+    root = '../' * path.count('/')
+    src = parts(open('src/%s.html' % (path.strip('/') or 'index')).read())
+    fix = lambda s: s.replace('href="../', 'href="%s' % root) if root else s.replace('href="../', 'href="')
+    links = ''.join('<a href="%s%s"%s>%s</a>' % (root, p, ' aria-current="page"' if p == path else '', t) for p, t in NAV)
+    header = ('<header class="bar g"><a class="logo" href="%s"><img src="%simages/ncmesh.jpg" alt="NC Mesh home" width="88" height="44"></a>'
+              '<button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>'
+              '<nav id="nav">%s<a class="pill" href="%s">Discord</a></nav></header>' % (root or './', root, links, DISCORD))
+    footer = ('<footer><nav>%s<a href="%s">Discord</a></nav><p>NC Mesh · built by volunteers across North Carolina</p></footer>'
+              % (links.replace(' aria-current="page"', ''), DISCORD))
+    kind = layout.split()[0]
+    if kind == 'home':
+        body = '<div class="hero">%s%s</div>%s%s' % (header, fix(src['hero']), fix(src['main']), footer)
+    elif kind == 'map':
+        body = '%s%s' % (header, fix(src['main']))
+    elif kind == 'toc':
+        body = ('%s<div class="gwrap"><details class="toc g"><summary>On this page</summary>%s</details>'
+                '<main class="guide" id="main">%s</main></div>%s' % (header, fix(src['toc']), fix(src['main']), footer))
+    else:
+        body = '%s<main class="wrap" id="main">%s</main>%s' % (header, fix(src['main']), footer)
+    full = title if title == 'NC Mesh' else title + ' · NC Mesh'
+    doc = f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#081318">
+<title>{html.escape(full)}</title><meta name="description" content="{html.escape(desc)}">
+<link rel="icon" href="{root}favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+{LEAFLET if uses_map else ''}<link rel="stylesheet" href="{root}assets/site.css">
+<script src="{root}assets/site.js" defer></script>
+</head><body class="{layout.replace('plain', 'inner').replace('toc', 'inner').replace('home', 'home').replace('map', 'mappage')}">
+{STAGE}
+{body}
+</body></html>
+'''
+    os.makedirs(path or '.', exist_ok=True)
+    open(os.path.join(path, 'index.html'), 'w').write(doc)
+    print('built', path or '/')
+
+if __name__ == '__main__':
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    for p in PAGES: page(*p)
