@@ -1,5 +1,5 @@
 <!-- toc -->
-<a href="#pick">Our picks</a><a href="#wait">Worth waiting for</a><a href="#chips">Two kinds of radio</a><a href="#buy">Buy or build</a><a href="#flash">Firmware</a><a href="#place">Where to put it</a><a href="#here">What people here run</a>
+<a href="#pick">Our picks</a><a href="#wait">Worth waiting for</a><a href="#chips">Two kinds of radio</a><a href="#buy">Buy or build</a><a href="#parts">Parts for an outdoor node</a><a href="#flash">Firmware</a><a href="#place">Where to put it</a><a href="#here">What people here run</a>
 <!-- main -->
 <h1 class="cond">Radios</h1>
 <p class="lead">Any radio that runs Meshtastic joins NC Mesh. The right one depends on whether it rides in your pocket, sits on your desk, or lives on a roof. These are the radios we would point a friend to today.</p>
@@ -10,7 +10,7 @@
 <div class="g"><h3>First radio, on a budget</h3><p>The <b>Heltec V4</b> (about $30) is the newest version of the most common radio on our map. It has a stronger transmitter, a solar input and a GPS socket. It comes as a bare board, so add a battery and a case. The older <b>Heltec V3</b> is still fine and even cheaper. Both have Wi-Fi, so either can become your home&rsquo;s link to our server later.</p></div>
 <div class="g"><h3>In your pocket</h3><p>Ready-made, with a battery that lasts days, paired with your phone. The <b>Seeed T1000-E</b> (about $40) is credit-card size, waterproof and has GPS. The <b>Seeed Wio Tracker L1 Pro</b> (about $45) adds a screen and a bigger battery. The <b>RAK WisMesh Pocket</b> (about $80) has a screen, GPS and a battery that runs for days. For a smaller tracker there is the <b>RAK WisMesh Tag</b> (about $45).</p></div>
 <div class="g"><h3>Up high, on solar</h3><p>A radio up high helps everyone around you. The <b>Seeed SenseCAP Solar Node</b> is the easy way in and a common sight here. It comes with the panel and case, and holds four 18650 cells. The P1 (about $70 to $100) needs your own cells. The P1-Pro (about $90 to $100) adds GPS and the batteries. The <b>RAK WisMesh Repeater Mini</b> (about $100 to $115) is a sealed box with its own panel and battery. For a tower or mountain site, the <b>RAK WisMesh Repeater</b> (about $310) has a 10-watt panel and a much bigger battery.</p></div>
-<div class="g"><h3>Build your own solar node</h3><p>Most home-built nodes here use a <b>RAK WisBlock 4631</b> starter kit (about $30 to $50) or a <b>Heltec T114</b> (about $35). Add a small 5&nbsp;V panel, a battery and a weatherproof box. Both use the low-power nRF52 chip, so they keep running through cloudy days. Our Discord&rsquo;s solar channel is full of builds to copy.</p></div>
+<div class="g"><h3>Build your own solar node</h3><p>Most home-built nodes here use a <b>RAK WisBlock 4631</b> starter kit (about $30 to $50) or a <b>Heltec T114</b> (about $35). The newer <b>Heltec T096</b> (about $35 to $40) is the same kind of board with a stronger transmitter, a low-noise receive amplifier and GPS. Add a small 5&nbsp;V panel, a battery and a weatherproof box. Both use the low-power nRF52 chip, so they keep running through cloudy days. Our Discord&rsquo;s solar channel is full of builds to copy.</p></div>
 <div class="g"><h3>Without a phone</h3><p>These have their own screen and keyboard, and can show messages and a map without a phone: the <b>LILYGO T-Deck Plus</b> (about $75, with GPS and a battery), the <b>LILYGO T-Lora Pager</b> (about $110), and the <b>RAK WisMesh TAP V2</b> (about $120, touchscreen, US maps included). For the map, copy map tiles onto a microSD card.</p></div>
 <div class="g"><h3>Linking your home to our server</h3><p>Any Wi-Fi radio can do it; a <b>Heltec V4</b> is the cheap way. Ready-made gateways include the <b>RAK WisMesh Wi-Fi Gateway</b> (about $70), the <b>RAK WisMesh Ethernet Gateway</b> (about $115, can run on PoE) and the <b>Elecrow ThinkNode M7</b> (about $60, PoE). For a serious fixed station, the <b>Station G3</b> (about $140 to $160) replaces the discontinued Station G2 that many of our older sites run.</p></div>
 </div>
@@ -42,9 +42,27 @@
 <p>The official <a href="https://meshtastic.org/docs/hardware/devices/">Meshtastic device list</a> covers every supported radio. Our Discord&rsquo;s hardware, solar, antennas and enclosures channels are full of builds and advice.</p>
 </div>
 
+<h2 class="cond" id="parts">Parts for an outdoor node</h2>
+<div class="prose">
+<ul>
+<li><b>Antenna.</b> A 3 to 6 dBi fiberglass antenna mounted high suits most sites. A higher-gain antenna (8 to 10 dBi) squeezes its signal into a flatter beam, which helps in flat country but can miss the valleys and hollows below a hilltop. Use a directional Yagi only for a fixed link between two sites.</li>
+<li><b>Cable.</b> Keep the coax short and use a low-loss cable, and wrap outdoor connectors in self-fusing tape.</li>
+<li><b>Batteries.</b> Buy 18650 and 21700 cells from battery specialists such as 18650 Battery Store, IMR Batteries or Rokland. Cells from marketplace sellers are often fakes: they hold a fraction of their rated capacity, may lack protection, and are a fire risk.</li>
+<li><b>Charging.</b> Match the charge controller to the battery type: Li-ion and LiFePO4 need different chargers. Check that the solar panel&rsquo;s open-circuit voltage (Voc) is within the controller&rsquo;s input limit. A small 5 to 6 V panel suits most node boards.</li>
+<li><b>Box.</b> Use an IP65 to IP67 junction box, mounted with the cable entries facing down. A desiccant pack inside helps against condensation.</li>
+</ul>
+</div>
+
 <h2 class="cond" id="flash">Firmware</h2>
 <div class="prose">
 <p>Most radios arrive with Meshtastic on them. To install or update it, use the official <a href="https://flasher.meshtastic.org/">web flasher</a> in Chrome or Edge with the radio plugged in by USB. Stay on the stable releases unless you like testing.</p>
+<p>If the flasher cannot find your radio, work through these:</p>
+<ul>
+<li>Use a USB cable that carries data. Many charging cables do not.</li>
+<li>On Windows, install the USB driver for your radio&rsquo;s chip: <a href="https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers">Silicon Labs CP210x</a> or <a href="https://www.wch-ic.com/downloads/CH341SER_EXE.html">WCH CH340/CH341</a>.</li>
+<li>Put the radio in flashing mode. On ESP32 boards, hold BOOT, tap RESET, then let go of BOOT. On nRF52 boards, tap RESET twice quickly: a USB drive appears, and you can drop the firmware&rsquo;s .uf2 file onto it.</li>
+</ul>
+<p>For a fresh start, tick the full erase option in the flasher.</p>
 <p>Updating? Back up your settings in the app first. If anything acts strangely afterwards, a full erase and reflash, then restoring the backup, fixes most problems.</p>
 </div>
 
