@@ -18,7 +18,8 @@ LOG = '/var/log/mosquitto/mosquitto.log'
 TOKEN_FILE = '/etc/ncmesh/discord.env'
 CHANNEL = os.environ.get('NCMESH_BANS_CHANNEL', '1426644557919158363')   # #mqtt-bans
 NC_DB = '/var/lib/ncmesh/ncmesh.db'
-STRIKES, WINDOW, AUTO_HOURS = 20, 600, 24
+STRIKES, WINDOW, AUTO_HOURS = 20, 600, 24   # 20 refusals in 10 minutes...
+SLOW_STRIKES, SLOW_WINDOW = 30, 3600        # ...or 30 in an hour (the ones that retry once a minute, rob 11-28)
 TABLE = 'ncmesh_mqtt'
 CONNECT = re.compile(r'^(\d+): New client connected from \[?([0-9a-fA-F.:]+?)\]?:(\d+) as (\S+) \(')
 NEWCONN = re.compile(r'^(\d+): New connection from \[?([0-9a-fA-F.:]+?)\]?:(\d+) on port')
@@ -116,23 +117,29 @@ def fill_ips():
         if hit: A.db().execute('update refusals set ip=? where id=?', (hit[0], r['id']))
 
 def strikes():
+    """Block an address with STRIKES refusals in WINDOW, or SLOW_STRIKES in SLOW_WINDOW (refusals that count only, and
+    after a manual unblock only the ones since)."""
     t = time.time()
     marks = ','.join('?' * len(A.STRIKE_RULES))
-    rows = A.db().execute('select ip, sum(n) n, group_concat(distinct rule) rules, group_concat(distinct client) clients from refusals '
-                          'where ip is not null and last_ts>? and rule in (%s) group by ip' % marks, (t - WINDOW,) + A.STRIKE_RULES).fetchall()
     active = {b['ip'] for b in A.blocks()}
-    removed = {r['ip']: r['removed_ts'] for r in A.db().execute('select ip, removed_ts from blocks where active=0 and removed_ts>?', (t - WINDOW,))}
+    removed = {r['ip']: r['removed_ts'] for r in A.db().execute('select ip, removed_ts from blocks where active=0 and removed_ts>?', (t - SLOW_WINDOW,))}
+    rows = A.db().execute('select ip, ts, n, rule, client from refusals where ip is not null and last_ts>? and rule in (%s)' % marks,
+                          (t - SLOW_WINDOW,) + A.STRIKE_RULES).fetchall()
+    by = {}
     for r in rows:
-        if r['ip'] in removed:   # unblocked by hand lately: count only what came after
-            r = A.db().execute('select ip, sum(n) n, group_concat(distinct rule) rules, group_concat(distinct client) clients from refusals '
-                               'where ip=? and ts>? and rule in (%s)' % marks, (r['ip'], removed[r['ip']]) + A.STRIKE_RULES).fetchone()
-            if not r['n']: continue
-        if r['n'] < STRIKES or r['ip'] in active: continue
-        a = ipaddress.ip_address(r['ip'])
+        if r['ip'] in active or r['ts'] <= removed.get(r['ip'], 0): continue
+        by.setdefault(r['ip'], []).append(r)
+    for ip, rs in by.items():
+        a = ipaddress.ip_address(ip)
         if a.is_private or a.is_loopback: continue
-        why = '; '.join(A.RULES.get(x, x) for x in (r['rules'] or '').split(','))
-        A.block(r['ip'], AUTO_HOURS, '%d refusals in %d minutes: %s' % (r['n'], WINDOW // 60, why), source='automatic',
-                clients=(r['clients'] or '').split(',')[:5])
+        fast = sum(r['n'] for r in rs if r['ts'] > t - WINDOW)
+        slow = sum(r['n'] for r in rs)
+        if fast >= STRIKES: n, mins = fast, WINDOW // 60
+        elif slow >= SLOW_STRIKES: n, mins = slow, SLOW_WINDOW // 60
+        else: continue
+        why = '; '.join(A.RULES.get(x, x) for x in sorted({r['rule'] for r in rs}))
+        clients = list(dict.fromkeys(r['client'] for r in rs))[:5]
+        A.block(ip, AUTO_HOURS, '%d refusals in %d minutes: %s' % (n, mins, why), source='automatic', clients=clients)
 
 # ---------------------------------------------------------------- Discord
 
