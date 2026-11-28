@@ -1,0 +1,2 @@
+# NC Mesh: everyone who logs in may read msh/US/ (go-auth files backend; the checker decides logins and publishes)
+pattern read msh/US/#
