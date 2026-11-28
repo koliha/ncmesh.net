@@ -526,5 +526,5 @@ if __name__ == '__main__':
     col = COLLECTOR = Collector()
     threading.Thread(target=col.run, daemon=True).start()
     visitors.start()
-    admin.start_checks(broker_status, lambda: col.last_packet)
+    admin.start_checks(broker_status, lambda: col.last_packet or q('select max(last_heard) from nodes')[0][0])
     ThreadingHTTPServer(LISTEN, H).serve_forever()

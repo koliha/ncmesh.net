@@ -143,6 +143,8 @@ def start():
             except Exception as e:
                 print('visitors: flush failed: %r' % e, flush=True)
     threading.Thread(target=loop, daemon=True, name='visitors').start()
+    try: _reader()   # open the GeoIP database, or start its download, now rather than at the first lookup
+    except Exception as e: print('GeoIP: %r' % e, flush=True)
 
 # ---------------------------------------------------------------- reports
 
