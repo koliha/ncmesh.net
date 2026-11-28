@@ -1,9 +1,8 @@
 <div class="mapbox"><div id="map" data-map data-full data-days="7" aria-label="Map of NC Mesh nodes"></div>
-<div class="mapctl g"><input type="search" placeholder="Find a node" aria-label="Find a node by name or !id">
-<div class="tabs" role="group" aria-label="Heard in the last"><button data-days="1" aria-label="24 hours">24h</button><button class="on" data-days="7" aria-label="7 days">7d</button><button data-days="30" aria-label="30 days">30d</button></div>
-<label class="tog"><input type="checkbox" data-links checked> Links</label>
+<div class="mapctl g"><div class="row"><input type="search" placeholder="Find a node" aria-label="Find a node by name or !id">
+<select data-period aria-label="Radios heard in the last"><option value="1">24 hours</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
+<label class="tog"><input type="checkbox" data-links checked> Links</label></div>
+<div class="stats"><span class="count">Loading nodes…</span><span class="lcount"></span></div>
 <div class="results"></div></div>
-<div class="maplegend g"><div class="legend"><span><i style="background:#8ff06d"></i>Node</span><span><i style="background:#5cc8ff"></i>On our server</span><span><i style="background:#ffb547"></i>Router</span></div>
-<div class="legend lines" data-linkkey hidden><span><i style="background:#8ff06d"></i>Strong</span><span><i style="background:#ffd25c"></i>Fair</span><span><i style="background:#ff7b6b"></i>Weak</span></div>
-<div class="count">Loading nodes…</div><div class="lcount"></div></div>
+<div class="maplegend g"><span><i style="background:#8ff06d"></i>Node</span><span><i style="background:#5cc8ff"></i>On our server</span><span><i style="background:#ffb547"></i>Router</span><span class="lines" data-linkkey hidden><span><i style="background:#8ff06d"></i>Strong</span><span><i style="background:#ffd25c"></i>Fair</span><span><i style="background:#ff7b6b"></i>Weak</span></span></div>
 <aside class="detail g" data-detail hidden aria-label="Node details"></aside></div>

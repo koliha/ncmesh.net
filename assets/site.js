@@ -334,12 +334,12 @@
           res.appendChild(b);
         }
       });
-      if (ctl) $(".maplegend .count").textContent = shown + " on the map · " + all.length + " heard in " + (days === 1 ? "24 hours" : days + " days");
+      if (ctl) $(".count", ctl).textContent = shown + " on the map · " + all.length + " heard";
       drawLinks();
     }
     function drawLinks() {
       linkLayer.clearLayers();
-      if (!linkBox || !linkBox.checked) { if (ctl) $(".maplegend .lcount").textContent = ""; return; }
+      if (!linkBox || !linkBox.checked) { if (ctl) $(".lcount", ctl).textContent = ""; return; }
       var n = 0;
       links.forEach(function (l) {
         if (!markers[l[0]] || !markers[l[1]]) return;   // both ends must be on the map (and match a search)
@@ -354,7 +354,7 @@
         }, { autoPanPaddingTopLeft: pad() });
         line.addTo(linkLayer); n++;
       });
-      if (ctl) $(".maplegend .lcount").textContent = n + " radio links" + (days > 7 ? " (last 7 days)" : "");
+      if (ctl) $(".lcount", ctl).textContent = " · " + n + " links" + (days > 7 ? " (last 7 days)" : "");
     }
     function loadLinks() {
       if (!linkBox || !linkBox.checked) return drawLinks();
@@ -490,12 +490,8 @@
 
     if (ctl) {
       $("input", ctl).addEventListener("input", draw);
-      $$("[data-days]", ctl).forEach(function (b) {
-        b.addEventListener("click", function () {
-          $$("[data-days]", ctl).forEach(function (x) { x.classList.toggle("on", x === b); });
-          days = +b.getAttribute("data-days"); load();
-        });
-      });
+      var period = $("[data-period]", ctl);
+      period.addEventListener("change", function () { days = +period.value; load(); });
     }
     if (linkBox) {
       linkBox.checked = true;   // on unless this browser turned it off
@@ -511,8 +507,8 @@
       if (wanted && /^![0-9a-f]{8}$/i.test(wanted)) {
         wanted = wanted.toLowerCase();
         if (!byId[wanted] && days < 30) {   // older than this window: widen to 30 days, then look again
-          var b30 = ctl && $("[data-days='30']", ctl);
-          if (b30) { b30.click(); setTimeout(function () { goTo(wanted, true); }, 1500); return; }
+          var per = ctl && $("[data-period]", ctl);
+          if (per) { per.value = "30"; days = 30; load().then(function () { goTo(wanted, true); }); return; }
         }
         goTo(wanted, true);
       }
