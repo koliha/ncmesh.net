@@ -13,7 +13,8 @@ the map's maxBounds in site.js) at tile zooms ZMIN..ZMAX may be fetched.
 import math, sys
 
 BOX = (33.3, -85.0, 37.1, -74.8)   # south, west, north, east: NC with a margin (keep in step with site.js NC_BOX)
-WIDE = (31.5, -87.5, 39.5, -72.5)  # zoomed out, a wider box: the home page picture and big screens see past NC
+WIDE = (31.5, -87.5, 39.5, -72.5)  # zoomed out, a wider box: big screens see past NC
+REGION = (25.5, -101.0, 43.5, -64.0)   # tile zooms 5-6: the home page's desktop picture reaches Texas and the Atlantic
 WORLD = (-85.0, -180.0, 85.0, 179.999)   # the admin page's visitor map sees the whole world, zoomed out
 ZMIN, ZWORLD, ZWIDE, ZMAX = 0, 4, 8, 14   # tile zooms (512 px, so map zooms 1 to 15): WORLD to ZWORLD, WIDE to ZWIDE, BOX above
 
@@ -24,7 +25,7 @@ def tile(lat, lon, z):
 
 def ranges():
     for z in range(ZMIN, ZMAX + 1):
-        s, w, n, e = WORLD if z <= ZWORLD else WIDE if z <= ZWIDE else BOX
+        s, w, n, e = WORLD if z <= ZWORLD else REGION if z <= 6 else WIDE if z <= ZWIDE else BOX
         (x0, y0), (x1, y1) = tile(n, w, z), tile(s, e, z)
         yield z, x0, x1, y0, y1
 

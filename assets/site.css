@@ -32,7 +32,7 @@ h2{font-size:clamp(36px,5vw,60px);line-height:.95;margin:0 0 8px}
 .cta{display:inline-block;background:var(--green);color:#06210a;font-weight:700;padding:14px 26px;border-radius:999px;text-decoration:none;margin:0 10px 10px 0}
 .cta.alt{background:var(--card);color:var(--text);border:1px solid #fff4}
 .easy{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:8px;font-size:15px;opacity:.9}.easy span:before{content:"✓ ";color:var(--green);font-weight:700}
-.live{font-size:12px;color:var(--green2);font-weight:400}.live:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);margin-right:6px}
+.live{font-size:12px;color:var(--green2);font-weight:400}.live.quiet{color:#9fb3bb}.live.quiet:before{background:#9fb3bb;box-shadow:none}.live:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);margin-right:6px}
 .live.off{color:#ffb547}.live.off:before{background:#ffb547;box-shadow:none}
 .ok{color:var(--green2);font-weight:500}.bad{color:var(--amber);font-weight:500}
 .muted{opacity:.65}
@@ -72,12 +72,19 @@ section.w{max-width:1180px;margin:auto;padding:72px 20px 0}
 /* home hero: live map behind the pitch on wide screens */
 .home .hero{position:relative;height:100vh;min-height:700px;overflow:hidden}
 .home .hero header.bar{position:absolute;top:0;left:0;right:0}
-.heromap{position:absolute;inset:0;background:#1d1d1d}.heromap>a,.heromap img{display:block;width:100%;height:100%}.heromap img{object-fit:cover;object-position:50% 50%}
+.home .hero{background:#232323}
+/* The picture (/api/map.webp?f=hero) is placed so North Carolina sits right of the headline, from --ncx, --ncw wide,
+   its top at --ncy, and the live feed below the coast. HERO numbers from ncmesh_api.hero_geometry(): NC is 0.2606 of
+   the picture's width, starts 0.4612 across and 0.3488 down, is 0.2079 of its height tall; the picture is 2.1:1. */
+.home{--ncw:min(calc(100vw - 664px),1050px);--ncx:calc(620px + (100vw - 644px - var(--ncw)) / 2);--ncy:112px}
+.heromap{position:absolute;inset:0;overflow:hidden}
+.heromap img{position:absolute;display:block;max-width:none;width:calc(var(--ncw) / .2606);height:auto;
+  left:calc(var(--ncx) - var(--ncw) / .2606 * .4612);top:calc(var(--ncy) - var(--ncw) / .2606 / 2.1 * .3488)}
 .heromap .credit{position:absolute;z-index:455;right:16px;bottom:96px;padding:1px 7px;border-radius:4px}
-.shade{position:absolute;inset:0;z-index:401;pointer-events:none;background:linear-gradient(90deg,#081318f2 0%,#081318c0 30%,#08131833 58%,#0813180d 100%),linear-gradient(#0b1d2ccc 0%,#0000 22%,#0000 72%,#081318 100%)}
-.pitch{position:absolute;z-index:450;left:40px;top:50%;transform:translateY(-46%);max-width:640px;pointer-events:none}.pitch *{pointer-events:auto}
+.shade{position:absolute;inset:0;z-index:401;pointer-events:none;background:linear-gradient(90deg,#081318f0 0%,#081318d9 25%,#08131899 40%,#08131826 52%,#0813180d 100%),linear-gradient(#0b1d2ccc 0%,#0000 14%,#0000 70%,#081318 100%)}
+.pitch{position:absolute;z-index:450;left:40px;top:50%;transform:translateY(-46%);max-width:560px;pointer-events:none}.pitch *{pointer-events:auto}
 .pitch h1{font-size:clamp(54px,7.4vw,118px);line-height:.88}.pitch p{font-size:21px;font-weight:300;max-width:520px;margin:0 0 22px}
-.home .air{position:absolute;z-index:450;right:16px;top:96px;bottom:120px;width:330px}
+.home .air{position:absolute;z-index:450;right:16px;top:min(calc(var(--ncy) + var(--ncw) * .3799 + 22px),calc(100vh - 380px));bottom:120px;width:330px}
 .home .nums{position:relative;z-index:460;margin-top:-74px}
 
 /* inner pages */
@@ -85,6 +92,9 @@ section.w{max-width:1180px;margin:auto;padding:72px 20px 0}
 .gwrap{max-width:1180px;margin:0 auto;padding:40px 20px 0;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px}
 .toc{position:sticky;top:20px;align-self:start;padding:6px 18px 12px}
 .toc summary{font-weight:500;padding:10px 0;cursor:pointer;list-style:none}.toc summary::-webkit-details-marker{display:none}
+.toc summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.toc summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--green2);border-bottom:2px solid var(--green2);transform:rotate(45deg) translateY(-3px);transition:transform .15s}
+.toc[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
 .toc a{display:block;color:inherit;opacity:.8;text-decoration:none;padding:5px 0;font-size:15px}.toc a:hover{opacity:1;color:var(--green2)}
 .guide h1,.wrap h1{font-size:clamp(44px,6vw,84px);line-height:.92;margin:0 0 14px}
 .lead{font-size:20px;font-weight:300;max-width:760px;margin:0 0 26px}
@@ -175,10 +185,14 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .home .hero header.bar{position:relative;order:0}
  .pitch{position:relative;order:1;transform:none;left:0;top:0;padding:34px 18px 6px;max-width:none}
  .pitch h1{font-size:clamp(50px,15vw,84px)}.pitch p{font-size:18px}
- .heromap{position:relative;order:2;margin:14px 16px 0;border-radius:20px;border:1px solid var(--line);overflow:hidden}.heromap img{height:auto}
- .heromap .credit{right:0;bottom:0;border-radius:6px 0 0 0;font-size:10px}
- .shade{display:none}
- .home .air{position:static;order:3;width:auto;height:430px;margin:14px 16px 0}
+ /* phones: the picture (/api/map.webp?f=phone, NC low in a portrait frame) fades in behind the headline */
+ .heromap{position:absolute;top:0;left:0;right:0;bottom:auto;height:min(150vw,800px);order:0}
+ .heromap a,.heromap picture{display:block;height:100%}
+ .heromap img{position:static;width:100%;height:100%;object-fit:cover;object-position:50% 75%}
+ .heromap .credit{right:8px;bottom:6px;border-radius:4px;font-size:10px}
+ .shade{display:block;bottom:auto;height:min(150vw,800px);background:linear-gradient(#081318e6 0%,#081318b8 30%,#08131866 60%,#081318d0 88%,#081318 100%)}
+ .home .hero{background:none}
+ .home .air{position:relative;top:auto;right:auto;bottom:auto;order:3;width:auto;height:430px;margin:14px 16px 0;z-index:450}
  .home .nums{margin-top:14px}
  .gwrap{grid-template-columns:minmax(0,1fr);gap:0;padding:24px 16px 0}.wrap{padding:24px 16px 0}
  .toc{position:static;margin-bottom:14px}

@@ -340,12 +340,18 @@ def api_node(n):
         names = {nid(i): [s, l] for i, s, l in q('select id, short_name, long_name from nodes where id in (%s)' % ','.join('?' * len(ids)), tuple(ids))}
     return {'now': now, 'node': node, 'heard': heard, 'links': links, 'telem': telem, 'traces': traces, 'names': names}
 
-# The home page's picture: the stored Esri tiles (server/tilebox.py) with the radios heard in the last 24 hours on
-# top, framed on North Carolina's width. A picture, so the home page loads no map library and no tiles of its own.
+# The home page's pictures: the stored Esri tiles (server/tilebox.py) with the radios heard in the last 24 hours on
+# top. Pictures, so the home page loads no map library and no tiles of its own.
+#   hero   desktop background: a wide box around NC; site.css places it so NC sits right of the headline (HERO_* there)
+#   phone  phone background behind the headline: NC across the width, low in a portrait frame
+#   og     the 1200x630 link preview (og:image), NC across the width
 OUTLINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nc_outline.json')   # from make_basemap.py
 TILES = '/var/tiles-ncmesh/tiles/dark'
-FRAMES = {'wide': (7, 1.3), 'tight': (6, 2.3)}   # tile zoom (512 px tiles) and width / height
-NC_W, NC_E, NC_MID = -84.55, -75.25, 35.2
+FRAMES = {   # tile zoom (512 px tiles), west, east, centre latitude, width/height, dot size, output
+    'hero': dict(z=6, west=-100.0, east=-66.0, lat=34.6, aspect=2.1, dot=1.0, fmt='WEBP'),
+    'phone': dict(z=6, west=-84.75, east=-75.05, lat=37.1, aspect=0.72, dot=2.2, fmt='WEBP'),
+    'og': dict(z=7, west=-84.8, east=-75.0, lat=35.25, aspect=1200 / 630, dot=1.5, fmt='JPEG', size=(1200, 630))}
+NC_BOX = (-84.32, -75.46, 36.59, 33.84)   # west, east, north, south (for site.css's HERO_* numbers)
 DOT = {'router': ('#ffb547', 5.5), 'gateway': ('#5cc8ff', 4.5), 'node': ('#8ff06d', 4.5)}
 _base = {}
 
@@ -371,10 +377,10 @@ def basemap(frame):
     from PIL import Image, ImageDraw
     b = _base.get(frame)
     if b and b[0] > time.time(): return b[1]
-    z, aspect = FRAMES[frame]
-    x0, ymid = merc(NC_MID, NC_W, z)
-    x1 = merc(NC_MID, NC_E, z)[0]
-    w = int(x1 - x0); h = int(w / aspect); x0 = int(x0); y0 = int(ymid - h / 2)
+    F = FRAMES[frame]; z = F['z']
+    x0, ymid = merc(F['lat'], F['west'], z)
+    x1 = merc(F['lat'], F['east'], z)[0]
+    w = int(x1 - x0); h = int(w / F['aspect']); x0 = int(x0); y0 = int(ymid - h / 2)
     img = Image.new('RGB', (w, h), '#1d1d1d'); missing = 0
     for ty in range(y0 // 512, (y0 + h) // 512 + 1):
         for tx in range(x0 // 512, (x0 + w) // 512 + 1):
@@ -384,7 +390,7 @@ def basemap(frame):
     over = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(over)
     for ring in json.load(open(OUTLINE)):
         pts = [merc(lat, lon, z) for lon, lat in ring]
-        d.line([(px - x0, py - y0) for px, py in pts], fill=(111, 220, 75, 110), width=2 if frame == 'wide' else 1)
+        d.line([(px - x0, py - y0) for px, py in pts], fill=(111, 220, 75, 110), width=max(1, round(F['dot'] * 1.5)))
     img = Image.alpha_composite(img.convert('RGBA'), over)
     frame_info = (img, x0, y0, z)
     _base[frame] = (time.time() + (600 if missing else 86400), frame_info)
@@ -398,7 +404,7 @@ def map_picture(frame):
     for lat, lon, role, gw in q('select lat, lon, role, gateway_time from nodes where last_heard>=? and lat is not null', (now - 86400,)):
         k = 'router' if role in ROUTERS else 'gateway' if gw and now - gw < 86400 else 'node'
         px, py = merc(lat, lon, z); dots[k].append(((px - x0) * S, (py - y0) * S))
-    scale = 1 if frame == 'wide' else 0.8
+    F = FRAMES[frame]; scale = F['dot']
     glow = Image.new('RGBA', (w * S, h * S)); g = ImageDraw.Draw(glow)
     layer = Image.new('RGBA', (w * S, h * S)); d = ImageDraw.Draw(layer)
     for k in ('node', 'gateway', 'router'):   # routers drawn last, on top
@@ -409,8 +415,20 @@ def map_picture(frame):
     glow = glow.filter(ImageFilter.GaussianBlur(4 * S))
     top = Image.alpha_composite(glow, layer).resize((w, h), Image.LANCZOS)
     out = Image.alpha_composite(base, top).convert('RGB')
-    buf = io.BytesIO(); out.save(buf, 'WEBP', quality=78, method=5)
+    if F.get('size'): out = out.resize(F['size'], Image.LANCZOS)
+    buf = io.BytesIO()
+    if F['fmt'] == 'JPEG': out.save(buf, 'JPEG', quality=84, optimize=True, progressive=True)
+    else: out.save(buf, 'WEBP', quality=78, method=5)
     return buf.getvalue()
+
+def hero_geometry():
+    """Where NC sits in the hero picture, as fractions (site.css's HERO_* numbers come from this)."""
+    F = FRAMES['hero']; z = F['z']
+    x0, ymid = merc(F['lat'], F['west'], z); x1 = merc(F['lat'], F['east'], z)[0]
+    w = x1 - x0; h = w / F['aspect']; y0 = ymid - h / 2
+    (wx, ny), (ex, sy) = merc(NC_BOX[2], NC_BOX[0], z), merc(NC_BOX[3], NC_BOX[1], z)
+    return {'width_px': round(w), 'height_px': round(h), 'nc_w': (ex - wx) / w, 'nc_left': (wx - x0) / w,
+            'nc_top': (ny - y0) / h, 'nc_h': (sy - ny) / h, 'aspect': F['aspect']}
 
 def api_messages(ch, before, limit):
     args, w = [], []
@@ -562,9 +580,11 @@ class H(BaseHTTPRequestHandler):
                 if body == b'null': return self.send(b'{"error":"not found"}', 404, 30)
                 return self.send(body, ttl=30)
             if u.path == '/api/map.webp':
-                frame = g('f', 'wide')
-                if frame not in FRAMES: raise ValueError
+                frame = g('f', 'hero')
+                if frame not in FRAMES or FRAMES[frame]['fmt'] != 'WEBP': raise ValueError
                 return self.send(cached('pic' + frame, 300, lambda: map_picture(frame), raw=True), ttl=300, ctype='image/webp')
+            if u.path == '/api/og.jpg':   # the link preview (nginx serves it as /og.jpg)
+                return self.send(cached('picog', 1800, lambda: map_picture('og'), raw=True), ttl=1800, ctype='image/jpeg')
             if u.path == '/api/stats': return self.send(cached('s', 15, api_stats))
             if u.path == '/api/status': return self.send(cached('st', 60, api_status), ttl=60)
         except ValueError:

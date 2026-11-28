@@ -123,7 +123,15 @@
   $$("[data-feed]").forEach(function (feed) {
     var box = feed.closest(".air") || document;
     var limit = +(feed.getAttribute("data-limit") || 40);
-    var ch = "", newest = 0, oldest = 0;
+    var ch = "", newest = 0, oldest = 0, lastRx = 0;
+    var live = $(".live", box);
+    /* "live" only when the newest message is under half an hour old; otherwise say when it was */
+    function liveLabel(now) {
+      if (!live) return;
+      var quiet = !lastRx || now - lastRx > 1800;
+      live.classList.toggle("quiet", quiet);
+      live.textContent = !quiet ? "live" : lastRx ? "last message " + ago(lastRx, now) : "no messages yet";
+    }
     var more = $("[data-more]", box.parentNode || document);
     function load(reset) {
       get("messages?limit=" + limit + (ch ? "&ch=" + ch : "")).then(function (d) {
@@ -139,6 +147,9 @@
           if (reset) feed.appendChild(row); else feed.insertBefore(row, feed.firstChild);
         }
         if (list.length) { newest = Math.max(newest, list[0].id); if (!oldest || reset) oldest = list[list.length - 1].id; }
+        if (reset) lastRx = 0;
+        if (list.length) lastRx = Math.max(lastRx, list[0].rx);
+        liveLabel(d.now);
         if (more) more.hidden = list.length < limit && reset;
         $$("[data-ts]", feed).forEach(function (t) { t.textContent = ago(+t.getAttribute("data-ts"), d.now); });
       }).catch(function () {
@@ -294,6 +305,8 @@
     map.fitBounds(NC_FIT, { animate: false, paddingTopLeft: [0, ctlBox ? ctlBox.offsetHeight + 12 : 0],
       paddingBottomRight: [0, keyBox ? keyBox.offsetHeight + 8 : 0] });
     map.zoomControl.setPosition("bottomright");
+    var moved = false;   // the visitor has touched the map: no more fitting it for them
+    ["touchstart", "wheel", "mousedown"].forEach(function (ev) { box.addEventListener(ev, function () { moved = true; }, { passive: true }); });
     /* Esri's current dark-gray basemap through our own server: each tile is fetched from Esri once and kept on disk
        (nginx /tiles/dark/, server/tilebox.py), like radiogreensboro.com */
     L.tileLayer(BASE + "tiles/dark/{z}/{y}/{x}.png", {
@@ -315,7 +328,7 @@
     }
     if (full && !wanted && qs.get("lat") && qs.get("lng")) {   // and ?lat=&lng=&zoom=
       var lat = +qs.get("lat"), lng = ((+qs.get("lng") + 180) % 360 + 360) % 360 - 180;
-      if (isFinite(lat) && isFinite(lng)) map.setView([lat, lng], Math.min(17, Math.max(3, +qs.get("zoom") || 10)));
+      if (isFinite(lat) && isFinite(lng)) moved = true, map.setView([lat, lng], Math.min(17, Math.max(3, +qs.get("zoom") || 10)));
     }
     function name(id) { var n = byId[id]; return n ? n.long || n.short || id : id; }
     function where(id) { var n = byId[id]; return n && n.lat != null ? [n.lat, n.lon] : null; }
@@ -521,6 +534,19 @@
       });
     }
     load().then(function () {
+      /* phones: open on where the radios are (the middle 90% of them inside NC), not the state's whole width */
+      if (full && !wanted && window.innerWidth <= 1000 && !moved) {
+        var la = [], lo = [];
+        all.forEach(function (n) {
+          if (n.lat != null && n.lat > NC_BOX[0][0] && n.lat < NC_BOX[1][0] && n.lon > NC_BOX[0][1] && n.lon < NC_BOX[1][1]) { la.push(n.lat); lo.push(n.lon); }
+        });
+        if (la.length > 10) {
+          la.sort(function (a, b) { return a - b; }); lo.sort(function (a, b) { return a - b; });
+          var q = function (a, f) { return a[Math.floor((a.length - 1) * f)]; };
+          map.fitBounds([[q(la, .05), q(lo, .05)], [q(la, .95), q(lo, .95)]], { animate: false, maxZoom: 9,
+            paddingTopLeft: [8, ctlBox ? ctlBox.offsetHeight + 16 : 8], paddingBottomRight: [8, keyBox ? keyBox.offsetHeight + 12 : 8] });
+        }
+      }
       if (wanted && /^![0-9a-f]{8}$/i.test(wanted)) {
         wanted = wanted.toLowerCase();
         if (!byId[wanted] && days < 30) {   // older than this window: widen to 30 days, then look again
