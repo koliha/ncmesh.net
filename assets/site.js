@@ -277,7 +277,8 @@
     /* Esri's current dark-gray basemap through our own server: each tile is fetched from Esri once and kept on disk
        (nginx /tiles/dark/, server/tilebox.py), like radiogreensboro.com */
     L.tileLayer(BASE + "tiles/dark/{z}/{y}/{x}.png", {
-      tileSize: 512, zoomOffset: -1, minZoom: 5, maxZoom: 15, maxNativeZoom: 15, attribution: MAP_ATTR
+      tileSize: 512, zoomOffset: -1, minZoom: 5, maxZoom: 15, maxNativeZoom: 15, attribution: MAP_ATTR,
+      bounds: [[31.5, -87.5], [39.5, -72.5]]   // the widest box our server fetches (tilebox.py WIDE)
     }).addTo(map);
     map.attributionControl.setPrefix(false);
     map.createPane("links").style.zIndex = 390;   // under the node dots
