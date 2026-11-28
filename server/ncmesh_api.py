@@ -348,7 +348,7 @@ def api_node(n):
 OUTLINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nc_outline.json')   # from make_basemap.py
 TILES = '/var/tiles-ncmesh/tiles/dark'
 FRAMES = {   # tile zoom (512 px tiles), west, east, centre latitude, width/height, dot size, output
-    'hero': dict(z=6, west=-100.0, east=-66.0, lat=34.6, aspect=2.1, dot=1.0, fmt='WEBP'),
+    'hero': dict(z=6, west=-100.0, east=-66.0, lat=34.0, aspect=1.7, dot=1.0, fmt='WEBP'),
     'phone': dict(z=6, west=-84.75, east=-75.05, lat=37.1, aspect=0.72, dot=2.2, fmt='WEBP'),
     'og': dict(z=7, west=-84.8, east=-75.0, lat=35.25, aspect=1200 / 630, dot=1.5, fmt='JPEG', size=(1200, 630))}
 NC_BOX = (-84.32, -75.46, 36.59, 33.84)   # west, east, north, south (for site.css's HERO_* numbers)

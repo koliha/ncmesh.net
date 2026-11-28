@@ -44,6 +44,7 @@ footer p{margin:0;opacity:.55}
 .air{display:flex;flex-direction:column;overflow:hidden}
 .air h3{margin:0;padding:14px 16px 8px;font-weight:500;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .air h3 a{font-size:14px;font-weight:400;margin-left:auto}
+.air h3{flex-wrap:wrap;row-gap:0}.air h3 .live{order:3;flex-basis:100%;margin-top:-2px}
 .tabs{display:flex;gap:6px;padding:0 14px 10px}.tabs button{flex:1;background:#ffffff12;color:var(--text);border:0;padding:8px;border-radius:999px;font:500 14px Outfit;cursor:pointer}.tabs button.on{background:var(--green);color:#06210a}
 .feed{overflow:auto;padding:0 16px 8px;flex:1}
 .msg{display:flex;gap:10px;padding:10px 0;border-top:1px solid #ffffff14}
@@ -72,14 +73,14 @@ section.w{max-width:1180px;margin:auto;padding:72px 20px 0}
 /* home hero: live map behind the pitch on wide screens */
 .home .hero{position:relative;height:100vh;min-height:700px;overflow:hidden}
 .home .hero header.bar{position:absolute;top:0;left:0;right:0}
-.home .hero{background:#232323}
+.home .hero{background:var(--bg)}
 /* The picture (/api/map.webp?f=hero) is placed so North Carolina sits right of the headline, from --ncx, --ncw wide,
    its top at --ncy, and the live feed below the coast. HERO numbers from ncmesh_api.hero_geometry(): NC is 0.2606 of
-   the picture's width, starts 0.4612 across and 0.3488 down, is 0.2079 of its height tall; the picture is 2.1:1. */
+   the picture's width, starts 0.4612 across and 0.3413 down; the picture is 1.7:1; NC is 0.3799 of its own width tall. */
 .home{--ncw:min(calc(100vw - 664px),1050px);--ncx:calc(620px + (100vw - 644px - var(--ncw)) / 2);--ncy:112px}
 .heromap{position:absolute;inset:0;overflow:hidden}
 .heromap img{position:absolute;display:block;max-width:none;width:calc(var(--ncw) / .2606);height:auto;
-  left:calc(var(--ncx) - var(--ncw) / .2606 * .4612);top:calc(var(--ncy) - var(--ncw) / .2606 / 2.1 * .3488)}
+  left:calc(var(--ncx) - var(--ncw) / .2606 * .4612);top:calc(var(--ncy) - var(--ncw) / .2606 / 1.7 * .3413)}
 .heromap .credit{position:absolute;z-index:455;right:16px;bottom:96px;padding:1px 7px;border-radius:4px}
 .shade{position:absolute;inset:0;z-index:401;pointer-events:none;background:linear-gradient(90deg,#081318f0 0%,#081318d9 25%,#08131899 40%,#08131826 52%,#0813180d 100%),linear-gradient(#0b1d2ccc 0%,#0000 14%,#0000 70%,#081318 100%)}
 .pitch{position:absolute;z-index:450;left:40px;top:50%;transform:translateY(-46%);max-width:560px;pointer-events:none}.pitch *{pointer-events:auto}
@@ -187,9 +188,9 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .pitch h1{font-size:clamp(50px,15vw,84px)}.pitch p{font-size:18px}
  /* phones: the picture (/api/map.webp?f=phone, NC low in a portrait frame) fades in behind the headline */
  .heromap{position:absolute;top:0;left:0;right:0;bottom:auto;height:min(150vw,800px);order:0}
- .heromap a,.heromap picture{display:block;height:100%}
+ .heromap>a,.heromap picture{display:block;height:100%}
  .heromap img{position:static;width:100%;height:100%;object-fit:cover;object-position:50% 75%}
- .heromap .credit{right:8px;bottom:6px;border-radius:4px;font-size:10px}
+ .heromap .credit{right:10px;top:78px;bottom:auto;border-radius:4px;font-size:10px}
  .shade{display:block;bottom:auto;height:min(150vw,800px);background:linear-gradient(#081318e6 0%,#081318b8 30%,#08131866 60%,#081318d0 88%,#081318 100%)}
  .home .hero{background:none}
  .home .air{position:relative;top:auto;right:auto;bottom:auto;order:3;width:auto;height:430px;margin:14px 16px 0;z-index:450}

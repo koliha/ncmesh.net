@@ -534,7 +534,7 @@
       });
     }
     load().then(function () {
-      /* phones: open on where the radios are (the middle 90% of them inside NC), not the state's whole width */
+      /* phones: open on where the radios are (the middle 80% of them inside NC), not the state's whole width */
       if (full && !wanted && window.innerWidth <= 1000 && !moved) {
         var la = [], lo = [];
         all.forEach(function (n) {
@@ -543,7 +543,7 @@
         if (la.length > 10) {
           la.sort(function (a, b) { return a - b; }); lo.sort(function (a, b) { return a - b; });
           var q = function (a, f) { return a[Math.floor((a.length - 1) * f)]; };
-          map.fitBounds([[q(la, .05), q(lo, .05)], [q(la, .95), q(lo, .95)]], { animate: false, maxZoom: 9,
+          map.fitBounds([[q(la, .1), q(lo, .1)], [q(la, .9), q(lo, .9)]], { animate: false, maxZoom: 9,
             paddingTopLeft: [8, ctlBox ? ctlBox.offsetHeight + 16 : 8], paddingBottomRight: [8, keyBox ? keyBox.offsetHeight + 12 : 8] });
         }
       }
