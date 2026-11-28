@@ -4,7 +4,7 @@ Run after editing anything in src/ or the page list, then commit the output."""
 import hashlib, html, os
 
 DISCORD = 'https://discord.gg/AUjz5RGGVu'
-NAV = [('start/', 'Get started'), ('map/', 'Map'), ('messages/', 'Messages'), ('devices/', 'Radios'), ('status/', 'Status'), ('about/', 'About')]
+NAV = [('start/', 'Get started'), ('map/', 'Map'), ('messages/', 'Messages'), ('devices/', 'Radios'), ('meshcore/', 'MeshCore'), ('status/', 'Status'), ('about/', 'About')]
 LEAFLET = ('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">'
            '<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>')
 # path, title, description, layout, uses map
@@ -14,6 +14,7 @@ PAGES = [
     ('map/', 'Map', 'Live map of NC Mesh radios.', 'map', True),
     ('messages/', 'Messages', 'Messages on LongFast and NCMesh from the last 30 days.', 'plain msgpage', False),
     ('devices/', 'Radios', 'Which Meshtastic radios to get for NC Mesh, and where to put them.', 'toc', False),
+    ('meshcore/', 'MeshCore', 'Set up a MeshCore radio the way the NC Mesh group does: firmware, companion and repeater settings.', 'toc', False),
     ('status/', 'Server status', 'Status of the NC Mesh MQTT server, and its ban list.', 'plain', False),
     ('about/', 'About', 'What NC Mesh is, how it works, and good habits on the mesh.', 'toc', False),
 ]
