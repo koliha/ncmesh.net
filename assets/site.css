@@ -202,11 +202,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .home .hero{background:none}
  .home .air{position:relative;top:auto;right:auto;bottom:auto;order:3;width:auto;height:430px;margin:14px 16px 0;z-index:450}
  .home .nums{margin-top:14px}
-}
-/* tablets and narrow windows: a shorter, wider slice, NC raised to sit above the feed */
-@media(min-width:601px) and (max-width:1000px){
- .heromap,.shade{height:clamp(520px,64vw,620px)}
- .heromap img{object-position:50% 80%}
  .gwrap{grid-template-columns:minmax(0,1fr);gap:0;padding:24px 16px 0}.wrap{padding:24px 16px 0}
  .toc{position:static;margin-bottom:14px}
  .set td:first-child{white-space:normal}
@@ -217,4 +212,9 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .maplegend{left:8px;bottom:22px;padding:4px 9px;font-size:11px;gap:0 7px;max-width:calc(100% - 64px)}.maplegend .lines{gap:0 7px}.maplegend i{margin-right:3px}
  .detail{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:62%;border-radius:18px}
  .mapctl .results{max-height:30vh}
+}
+/* tablets and narrow windows: a shorter, wider slice, NC raised to sit above the feed */
+@media(min-width:601px) and (max-width:1000px){
+ .heromap,.shade{height:clamp(520px,64vw,620px)}
+ .heromap img{object-position:50% 80%}
 }
