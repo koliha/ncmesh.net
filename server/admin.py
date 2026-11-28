@@ -5,11 +5,11 @@ import json, os, shutil, subprocess, threading, time, urllib.request
 
 STARTED = time.time()
 DB = os.environ.get('NCMESH_DB', '/var/lib/ncmesh/ncmesh.db')
-BANS = os.environ.get('NCMESH_BANS', '/var/lib/ncmesh/bans.json')
 LIVE = '/var/www/ncmesh'                      # the live checkout (pulled from GitHub by ncmesh_pull.sh)
 TILES = '/var/tiles-ncmesh/tiles/dark'
 TILE_LOG = '/var/log/ncmesh/tiles-esri.log'
-UNITS = (('nginx', 'web server'), ('ncmesh-api', 'site data service'), ('mosquitto', 'MQTT broker'))
+UNITS = (('nginx', 'web server'), ('ncmesh-api', 'site data service'), ('mosquitto', 'MQTT broker'),
+         ('ncmesh-mqtt-auth', 'MQTT checker'), ('ncmesh-mqtt-guard', 'MQTT guard (firewall, Discord)'))
 INVITE = 'AUjz5RGGVu'                         # the Discord invite the site links
 _cpu_last, _cache = {}, {}
 _health = {'checks': {}, 'ts': 0}
@@ -158,12 +158,22 @@ def _checks(broker, last_packet):
         d = json.load(open('/var/lib/ncmesh/mqtt_clients.json'))
         age = time.time() - d.get('updated', 0)
         return age < 300, 'MQTT clients exported %s ago: %d connections' % (_dur(age), len(d.get('clients', [])))
-    def bans():
-        age = time.time() - os.path.getmtime(BANS)
-        return age < 1800, 'ban list exported %s ago' % _dur(age)
+    def checker():
+        st, _, body = get('http://127.0.0.1:8089/health', timeout=3)
+        d = json.loads(body)
+        return st == 200, '%s logins, %s publishes, %s refused since it started %s ago' % (
+            format(d['logins'], ','), format(d['publishes'], ','), format(d['refused'], ','), _dur(time.time() - d['started']))
+    def guard():
+        u = _unit('ncmesh-mqtt-guard')
+        import sqlite3
+        c = sqlite3.connect('file:/var/lib/ncmesh/mqtt_auth.db?mode=ro', uri=True, timeout=5)
+        waiting = c.execute('select count(*) from events where posted=0').fetchone()[0]
+        nblocks = c.execute('select count(*) from blocks where active=1 and expires_ts>?', (time.time(),)).fetchone()[0]
+        return u['state'] == 'active' and waiting < 20, '%s · %d firewall blocks · %d Discord posts waiting' % (u['state'], nblocks, waiting)
     for key, label, fn in (('mqtt', 'MQTT broker', mqtt), ('collector', 'Data collector', collector), ('cloudflare', 'Cloudflare', cloudflare),
                            ('esri', 'Esri tiles', esri), ('github', 'GitHub', github), ('discord', 'Discord invite', discord),
-                           ('geoip', 'GeoIP', geoip), ('mqttexport', 'MQTT client export', mqttexport), ('bans', 'Ban export', bans)):
+                           ('geoip', 'GeoIP', geoip), ('mqttexport', 'MQTT client export', mqttexport), ('checker', 'MQTT checker', checker),
+                           ('guard', 'MQTT guard', guard)):
         _check(key, label, fn)
     _health['ts'] = time.time()
 

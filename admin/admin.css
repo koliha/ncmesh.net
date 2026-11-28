@@ -31,6 +31,11 @@ body.admin{min-height:100vh}
 .vi-chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px}
 .vi-timeline{font-size:13px}.vi-timeline td{padding:3px 8px}
 .vi-note{font-size:13px;margin:8px 0 0}
+.mq-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px}
+.mq-form input:not([type=checkbox]),.mq-form select{background:#ffffff14;border:1px solid var(--line);border-radius:999px;color:var(--text);font:14px Outfit;padding:7px 12px;color-scheme:dark;min-width:0;flex:1 1 140px}
+.btn.on{background:var(--green);color:#06210a;margin-left:0}.btn.small{padding:3px 10px;font-size:12px;margin:0 4px 0 0}
+.hl-n{font-variant-numeric:tabular-nums;opacity:.75}
+code{font-size:.9em;background:#ffffff12;padding:0 4px;border-radius:4px}
 .pager{display:flex;gap:6px;align-items:center;justify-content:center;margin-top:10px}
 .pager button{background:#ffffff14;color:var(--text);border:0;border-radius:999px;padding:5px 12px;font:13px Outfit;cursor:pointer}.pager button:disabled{opacity:.35;cursor:default}
 /* charts */

@@ -1,0 +1,15 @@
+[Unit]
+Description=NC Mesh MQTT guard (firewalls addresses that keep breaking the rules, posts bans to Discord)
+After=network-online.target mosquitto.service ncmesh-mqtt-auth.service
+Wants=network-online.target
+
+[Service]
+# root: nftables, mosquitto's log and the Discord token. Runs root-owned copies (server/install_mqtt.sh).
+Environment=NCMESH_MQTT_DB=/var/lib/ncmesh/mqtt_auth.db
+ExecStart=/opt/ncmesh-venv/bin/python /usr/local/lib/ncmesh/mqtt_guard.py
+Restart=always
+RestartSec=5
+UMask=0002
+
+[Install]
+WantedBy=multi-user.target

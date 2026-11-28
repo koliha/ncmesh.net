@@ -1,0 +1,21 @@
+[Unit]
+Description=NC Mesh MQTT checker (mosquitto-go-auth asks it about every login and publish)
+Before=mosquitto.service
+After=network.target
+
+[Service]
+User=ncmesh
+Group=ncmesh
+Environment=NCMESH_MQTT_DB=/var/lib/ncmesh/mqtt_auth.db NCMESH_MQTT_CONF=/etc/ncmesh/mqtt-auth.json NCMESH_MQTT_AUTH_PORT=8089
+ExecStart=/opt/ncmesh-venv/bin/python /var/www/ncmesh/server/mqtt_auth.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ncmesh
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

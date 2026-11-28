@@ -22,8 +22,9 @@
 <div class="prose" data-bans><p class="muted">Loading…</p></div>
 <div class="prose">
 <h3>How bans work</h3>
-<p><b>Bridges are blocked automatically.</b> Connecting another MQTT server to ours as a bridge (often the whole public Meshtastic server) floods every radio with more messages than it can handle. The address that tries it is blocked.</p>
-<p><b>Radios are blocked by hand,</b> only for flooding or abuse.</p>
+<p><b>Only Meshtastic radios and apps can connect.</b> The server checks that each connection is a Meshtastic radio or the Meshtastic app. Other software is turned away unless we have approved it.</p>
+<p><b>Each radio uploads only as itself.</b> A radio always sends to the server under its own ID, even when passing along its neighbours' messages. A connection that uploads under other radios' IDs is turned away. That is what a bridge to another MQTT server does, and it floods every radio with more than it can handle. An address that keeps trying is blocked for a day.</p>
+<p><b>Radios are banned by hand,</b> only for flooding or abuse. Every ban is announced in <b>#mqtt-bans</b> on our Discord.</p>
 <p>Blocked by mistake, or can you receive but not send? Ask in our <a href="https://discord.gg/AUjz5RGGVu">Discord</a> with your node ID (it starts with <code>!</code>).</p>
 </div>
 

@@ -26,7 +26,6 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from meshtastic.protobuf import config_pb2, mesh_pb2, mqtt_pb2, portnums_pb2, telemetry_pb2
 
 DB = os.environ.get('NCMESH_DB', '/var/lib/ncmesh/ncmesh.db')
-BANS = os.environ.get('NCMESH_BANS', '/var/lib/ncmesh/bans.json')
 LISTEN = ('127.0.0.1', int(os.environ.get('NCMESH_PORT', '8088')))
 BROKER = os.environ.get('NCMESH_BROKER', '127.0.0.1')
 CHANNELS = ('LongFast', 'LongTurbo', 'NCMesh')   # message history is kept for these only
@@ -237,7 +236,8 @@ class Collector:
 
     def run(self):
         cl = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='ncmesh-site-%d' % os.getpid())
-        cl.username_pw_set('meshdev', 'large4cats')
+        # this server's own account (/etc/ncmesh/mqtt-local.env): the checker lets local accounts use any client id
+        cl.username_pw_set(os.environ.get('NCMESH_MQTT_USER', 'meshdev'), os.environ.get('NCMESH_MQTT_PASS', 'large4cats'))
         def on_connect(c, u, f, rc, props=None): c.subscribe('msh/US/#')
         def on_message(c, u, m):
             if '/e/' not in m.topic and '/map/' not in m.topic: return
@@ -445,9 +445,42 @@ def api_status():
     roles = q('select role, count(*) from nodes where last_heard>=? and role is not null group by role order by 2 desc', (now - 7 * 86400,))
     fw = collections.Counter('.'.join(r[0].split('.')[:3]) for r in
                              q("select fw from nodes where last_heard>=? and fw is not null and fw<>''", (now - 7 * 86400,)))
-    try: bans = json.load(open(BANS))
-    except Exception: bans = None
+    try:   # bans live in the MQTT checker's database (server/mqtt_auth.py); the public list has radio ids, never addresses
+        import mqtt_auth
+        bans = {'radios': [b['node'] for b in mqtt_auth.bans()], 'bridges': len(mqtt_auth.blocks()), 'updated': now}
+    except Exception:
+        bans = None
     return {'now': now, 'hours': hours, 'hardware': hw, 'roles': roles, 'firmware': fw.most_common(8), 'bans': bans}
+
+def api_admin_mqtt():
+    """The admin page's MQTT tab: bans, firewall blocks, the allowlist, refusals, and whether the checker is up."""
+    import mqtt_auth as M, visitors
+    ids = [b['node'] for b in M.bans()]
+    names = visitors.node_names(ids)
+    try:
+        with urllib.request.urlopen('http://127.0.0.1:8089/health', timeout=3) as r: checker = json.load(r)
+    except Exception as e:
+        checker = {'error': str(e)}
+    ref = M.refusals(24, 300)
+    rnames = visitors.node_names([M.node_of(r['client']) for r in ref])
+    for r in ref: r['name'] = rnames.get(M.node_of(r['client']))
+    blocks = M.blocks()
+    for b in blocks:
+        w = visitors.whois(b['ip']); b['owner'] = w['owner'] if w else None
+        b['place'] = (visitors.locate(b['ip']) or {}).get('place')
+    return {'server_time': int(time.time()), 'checker': checker, 'rules': M.RULES,
+            'bans': [dict(b, name=names.get(b['node'])) for b in M.bans()], 'blocks': blocks, 'allow': M.allowlist(),
+            'refusals': ref, 'counts': M.counts(24), 'counts7': M.counts(24 * 7)}
+
+def api_admin_mqtt_post(action, p):
+    import mqtt_auth as M
+    if action == 'ban': return {'node': M.ban(p.get('node'), p.get('reason'))}
+    if action == 'unban': M.unban(p.get('node', '')); return {}
+    if action == 'block': return {'ip': M.block(p.get('ip'), p.get('hours') or 24, p.get('reason'), source='manual')}
+    if action == 'unblock': M.unblock(p.get('ip', '')); return {}
+    if action == 'allow': M.allow_add(p.get('client'), p.get('prefix'), p.get('note')); return {}
+    if action == 'unallow': M.allow_remove(p.get('client', '')); return {}
+    raise KeyError(action)
 
 def api_admin_status(col):
     import admin, visitors
@@ -465,6 +498,24 @@ def api_admin_status(col):
 class H(BaseHTTPRequestHandler):
     server_version = 'ncmesh'
     def log_message(self, *a): pass
+    def do_POST(self):
+        """Admin changes (the MQTT tab): only through nginx's password-protected /admin/api/, and only from the admin
+        page itself (a plain form or fetch on another site can't post here)."""
+        u = urlparse(self.path)
+        if not u.path.startswith('/admin/api/mqtt/') or self.headers.get('X-NC-Admin') != '1':
+            return self.send(b'{"error":"not found"}', 404, 0)
+        site, origin = self.headers.get('Sec-Fetch-Site'), self.headers.get('Origin')
+        if (site and site not in ('same-origin', 'none')) or (origin and urlparse(origin).netloc != self.headers.get('Host')):
+            return self.send(b'{"error":"not from the admin page"}', 403, 0)
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+            p = json.loads(self.rfile.read(min(n, 65536)) or b'{}')
+            out = api_admin_mqtt_post(u.path[len('/admin/api/mqtt/'):], p)
+            return self.send(json.dumps(dict(out, ok=True)).encode(), ttl=0)
+        except KeyError:
+            return self.send(b'{"error":"not found"}', 404, 0)
+        except ValueError as e:
+            return self.send(json.dumps({'error': str(e)}).encode(), 400, 0)
     def send(self, body, code=200, ttl=15, ctype='application/json; charset=utf-8'):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
@@ -489,6 +540,7 @@ class H(BaseHTTPRequestHandler):
                 if k == 'pages':
                     hours = min(24 * 30, max(1, float(g('hours', '24'))))
                     return self.send(json.dumps(visitors.page_report(hours, g('ip', '').strip() or None), separators=(',', ':')).encode(), ttl=0)
+                if k == 'mqtt': return self.send(json.dumps(api_admin_mqtt(), separators=(',', ':')).encode(), ttl=0)
                 if k == 'devices':
                     days = min(30, max(1, int(g('days', '30'))))
                     return self.send(json.dumps(visitors.device_days(days), separators=(',', ':')).encode(), ttl=0)

@@ -570,8 +570,8 @@
         var x = s.bans;
         if (!x) { bans.appendChild(el("p", "muted", "The ban list is not available right now.")); return; }
         var p = el("p");
-        p.textContent = (x.radios.length ? x.radios.length + (x.radios.length === 1 ? " radio is" : " radios are") + " blocked from posting: " : "No radios are blocked. ") +
-          (x.bridges ? x.bridges + " internet " + (x.bridges === 1 ? "address is" : "addresses are") + " blocked for trying to bridge another server into ours." : "No addresses are blocked for bridging.");
+        p.textContent = (x.radios.length ? x.radios.length + (x.radios.length === 1 ? " radio is" : " radios are") + " banned: " : "No radios are banned. ") +
+          (x.bridges ? x.bridges + " internet " + (x.bridges === 1 ? "address is" : "addresses are") + " blocked for now for breaking the rules; blocks expire." : "No addresses are blocked right now.");
         bans.appendChild(p);
         if (x.radios.length) {
           var ul = el("ul", "rows");

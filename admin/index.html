@@ -15,7 +15,7 @@
 </head>
 <body class="admin">
 <header class="bar g"><a class="logo" href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh home" width="122" height="44"></a>
-<nav class="atabs"><a href="#online" data-tab="online">Online</a><a href="#system" data-tab="system">System</a></nav>
+<nav class="atabs"><a href="#online" data-tab="online">Online</a><a href="#mqtt" data-tab="mqtt">MQTT</a><a href="#system" data-tab="system">System</a></nav>
 <span class="muted asub" id="asub">Admin</span></header>
 <main class="adm">
 <section data-view="online" hidden>
@@ -30,6 +30,25 @@
     <div class="pager" id="vi-pager" hidden></div>
     <p class="muted vi-note">Click an address for its timeline. Background: time open in a tab that wasn't in front. MQTT: connections to mqtt.ncmesh.net, with the radio when its client id names one. Public addresses only; the LAN isn't logged. Kept 30 days.</p>
     <p class="muted vi-note" id="vi-note"></p></div>
+</section>
+<section data-view="mqtt" hidden>
+  <div class="sy-top"><div class="hls" id="mq-chips"></div><span class="muted" id="mq-time"></span></div>
+  <div class="grid v2">
+    <div class="card g"><h2>Ban a radio</h2>
+      <form class="mq-form" data-act="ban"><input name="node" placeholder="!a20a1010" required aria-label="Radio id"><input name="reason" placeholder="Reason (posted to #mqtt-bans)" required aria-label="Reason"><button class="btn on" type="submit">Ban</button></form>
+      <p class="muted vi-note">The radio can't log in to mqtt.ncmesh.net, and nothing can be published under its id. Posted to #mqtt-bans with the addresses it was last seen from.</p>
+      <div class="vi-tbl"><table class="tbl rsp" id="mq-bans"></table></div></div>
+    <div class="card g"><h2>Block an address</h2>
+      <form class="mq-form" data-act="block"><input name="ip" placeholder="IP address" required aria-label="IP address"><select name="hours" aria-label="For"><option value="1">1 hour</option><option value="6">6 hours</option><option value="24" selected>1 day</option><option value="168">1 week</option><option value="720">30 days</option><option value="8760">1 year</option></select><input name="reason" placeholder="Reason" required aria-label="Reason"><button class="btn on" type="submit">Block</button></form>
+      <p class="muted vi-note">Firewalled from the MQTT ports until it expires. Addresses that keep breaking the rules (20 refusals in 10 minutes) are blocked for a day automatically. Shared addresses (Starlink, phone carriers) can block bystanders: keep blocks short.</p>
+      <div class="vi-tbl"><table class="tbl rsp" id="mq-blocks"></table></div></div>
+  </div>
+  <div class="card g"><h2>Refused <span class="muted">last 24 hours</span><button class="btn" id="mq-refresh" type="button">Refresh</button></h2>
+    <div class="vi-tbl"><table class="tbl rsp" id="mq-ref"></table></div>
+    <p class="muted vi-note">Login: the username and password must be right, and the client id must be a Meshtastic radio (<code>!xxxxxxxx</code>) or app (<code>MeshtasticAndroidMqttProxy-…</code>, Apple, Python), or on the allowlist below. Publish: only under <code>msh/US/</code>, and a topic ending in a radio id must be the client's own radio (radios always upload under their own id, relayed packets too), so a bridge relaying another server is refused. Reading is open to every client that logs in.</p></div>
+  <div class="card g"><h2>Allowlist <span class="muted">client ids that aren't a radio or app but may log in</span></h2>
+    <form class="mq-form" data-act="allow"><input name="client" placeholder="client id" required aria-label="Client id"><label class="tog"><input type="checkbox" name="prefix"> prefix</label><input name="note" placeholder="Note (whose is it?)" aria-label="Note"><button class="btn on" type="submit">Allow</button></form>
+    <div class="vi-tbl"><table class="tbl rsp" id="mq-allow"></table></div></div>
 </section>
 <section data-view="system" hidden>
   <div class="sy-top"><div class="hls" id="sy-health"></div><span class="muted" id="sy-time"></span></div>

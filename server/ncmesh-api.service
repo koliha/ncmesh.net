@@ -7,6 +7,7 @@ Wants=network-online.target
 User=ncmesh
 Group=ncmesh
 Environment=NCMESH_DB=/var/lib/ncmesh/ncmesh.db NCMESH_PORT=8088
+EnvironmentFile=-/etc/ncmesh/mqtt-local.env
 ExecStart=/opt/ncmesh-venv/bin/python /var/www/ncmesh/server/ncmesh_api.py
 Restart=always
 RestartSec=5

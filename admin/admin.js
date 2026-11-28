@@ -207,6 +207,75 @@
     };
   })();
 
+  /* ---------------------------------------------------------------- MQTT: bans, firewall blocks, allowlist, refusals */
+  views.mqtt = (function () {
+    var timer, data;
+    var post = function (act, body) {
+      return fetch(API + "mqtt/" + act, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ("HTTP " + r.status)); return j; }); });
+    };
+    var when = function (ts) { return ts ? new Date(ts * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "–"; };
+    var btn = function (act, key, val, label) { return '<button class="btn small" type="button" data-act="' + act + '" data-' + key + '="' + esc(val) + '">' + label + "</button>"; };
+    function table(sel, heads, rows, empty) {
+      $(sel).innerHTML = "<thead><tr>" + heads.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
+        (rows.length ? rows.map(function (r) { return "<tr>" + r.map(function (c, i) { return '<td data-l="' + esc(heads[i].replace(/<[^>]+>/g, "")) + '">' + c + "</td>"; }).join("") + "</tr>"; }).join("")
+          : '<tr><td colspan="' + heads.length + '" class="muted">' + empty + "</td></tr>") + "</tbody>";
+    }
+    function render(d) {
+      data = d;
+      var ck = d.checker || {};
+      $("#mq-chips").innerHTML = (ck.error ? '<div class="hl hl-down"><i></i>checker not answering</div>' :
+        '<div class="hl hl-ok" title="since it started"><i></i>checker · ' + num(ck.logins) + " logins · " + num(ck.publishes) + " publishes · " + num(ck.refused) + " refused</div>") +
+        Object.keys(d.rules).map(function (k) { return '<div class="hl" title="' + esc(d.rules[k]) + ' (last 24 h / 7 days)">' + esc(k) + ' <span class="hl-n">' + num(d.counts[k] || 0) + " / " + num(d.counts7[k] || 0) + "</span></div>"; }).join("");
+      $("#mq-time").textContent = "updated " + new Date(d.server_time * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"});
+      table("#mq-bans", ["Radio", "Reason", "Since", ""], d.bans.map(function (b) {
+        return ['<span class="mono">' + esc(b.node) + "</span>" + (b.name ? "<small>" + esc(b.name[1] || b.name[0]) + "</small>" : ""), esc(b.reason), esc(when(b.created_ts)) + "<small>" + esc(b.created_by || "") + "</small>", btn("unban", "node", b.node, "Unban")];
+      }), "No radios banned.");
+      table("#mq-blocks", ["Address", "Reason", "Until", ""], d.blocks.map(function (b) {
+        return ['<span class="mono">' + esc(b.ip) + "</span>" + (b.owner || b.place ? "<small>" + esc([b.owner, b.place].filter(Boolean).join(" · ")) + "</small>" : ""),
+          esc(b.reason) + "<small>" + esc(b.source) + " · " + esc(when(b.created_ts)) + "</small>", esc(when(b.expires_ts)), btn("unblock", "ip", b.ip, "Remove")];
+      }), "No addresses blocked.");
+      table("#mq-allow", ["Client id", "Note", "Added", ""], d.allow.map(function (a) {
+        return ['<span class="mono">' + esc(a.client) + "</span>" + (a.prefix ? "<small>prefix</small>" : ""), esc(a.note || ""), esc(when(a.created_ts)), btn("unallow", "client", a.client, "Remove")];
+      }), "Nothing allowlisted.");
+      table("#mq-ref", ["Last", "Rule", "Client", "Topic", "Address", "Times", ""], d.refusals.map(function (r) {
+        var node = (r.client || "").match(/![0-9a-f]{8}/i);
+        return ['<span class="mono">' + esc(when(r.last_ts)) + "</span>", '<span title="' + esc(d.rules[r.rule] || "") + '">' + esc(r.rule) + "</span>",
+          '<span style="overflow-wrap:anywhere">' + esc(r.client) + "</span>" + (r.name ? "<small>" + esc(r.name[1] || r.name[0]) + "</small>" : ""),
+          '<small style="opacity:.85;overflow-wrap:anywhere">' + esc(r.topic || "") + "</small>", '<span class="mono">' + esc(r.ip || "–") + "</span>", '<span class="mono">' + num(r.n) + "</span>",
+          (node ? btn("ban", "node", node[0].toLowerCase(), "Ban radio") : "") + (r.ip ? btn("block", "ip", r.ip, "Block") : "") + (r.rule === "client-id" ? btn("allow", "client", r.client, "Allow") : "")];
+      }), "Nothing refused in the last 24 hours.");
+    }
+    function load() { get("mqtt").then(render).catch(function (e) { $("#mq-time").textContent = "unavailable: " + e.message; }); }
+    function act(name, body, ask) {
+      if (ask && !window.confirm(ask)) return;
+      post(name, body).then(load).catch(function (e) { window.alert(name + " failed: " + e.message); });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll(".mq-form"), function (f) {
+      f.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var a = f.getAttribute("data-act"), b = {};
+        Array.prototype.forEach.call(f.elements, function (x) { if (x.name) b[x.name] = x.type === "checkbox" ? x.checked : x.value; });
+        post(a, b).then(function () { f.reset(); load(); }).catch(function (e) { window.alert(a + " failed: " + e.message); });
+      });
+    });
+    $("[data-view=mqtt]").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-act]"); if (!b) return;
+      var a = b.getAttribute("data-act"), node = b.getAttribute("data-node"), ip = b.getAttribute("data-ip"), client = b.getAttribute("data-client"), why;
+      if (a === "unban") return act("unban", {node: node}, "Unban " + node + "? (posted to #mqtt-bans)");
+      if (a === "unblock") return act("unblock", {ip: ip}, "Remove the block on " + ip + "?");
+      if (a === "unallow") return act("unallow", {client: client}, "Take " + client + " off the allowlist?");
+      if (a === "ban") { why = window.prompt("Ban radio " + node + ". Reason (posted to #mqtt-bans):"); if (why) act("ban", {node: node, reason: why}); return; }
+      if (a === "block") { why = window.prompt("Block " + ip + " for a day. Reason:"); if (why) act("block", {ip: ip, hours: 24, reason: why}); return; }
+      if (a === "allow") { why = window.prompt("Allow client id " + client + ". Note (whose is it?):"); if (why !== null) act("allow", {client: client, prefix: false, note: why}); }
+    });
+    $("#mq-refresh").addEventListener("click", load);
+    return {
+      show: function () { clearInterval(timer); load(); timer = setInterval(function () { if (!document.hidden) load(); }, 20000); },
+      hide: function () { clearInterval(timer); }
+    };
+  })();
+
   /* ---------------------------------------------------------------- System */
   views.system = (function () {
     var timer;
