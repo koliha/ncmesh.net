@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var me = document.currentScript.src;
-  var BASE = me.slice(0, me.indexOf("assets/site.js"));
+  var BASE = me.slice(0, me.indexOf("assets/site.js"));  // works with ?v= stamps too
   var API = BASE + "api/";
   var HW = {
     RAK4631: "RAK WisBlock 4631", HELTEC_V3: "Heltec V3", HELTEC_V4: "Heltec V4", HELTEC_WSL_V3: "Heltec Wireless Stick Lite V3",

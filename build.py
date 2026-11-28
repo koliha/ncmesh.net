@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the static pages from src/*.html: shared head, header and footer.
 Run after editing anything in src/ or the page list, then commit the output."""
-import html, os
+import hashlib, html, os
 
 STAGE = '<div class="stage">Staging preview of the new NC Mesh site.</div>'
 DISCORD = 'https://discord.gg/AUjz5RGGVu'
@@ -27,6 +27,9 @@ def parts(text):
             key = s[5:-4]; out[key] = ''; continue
         out[key] = out.get(key, '') + line
     return out
+
+def ver(f):
+    return hashlib.sha1(open(f, 'rb').read()).hexdigest()[:8]
 
 def page(path, title, desc, layout, uses_map):
     root = '../' * path.count('/')
@@ -56,8 +59,8 @@ def page(path, title, desc, layout, uses_map):
 <link rel="icon" href="{root}favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
-{LEAFLET if uses_map else ''}<link rel="stylesheet" href="{root}assets/site.css">
-<script src="{root}assets/site.js" defer></script>
+{LEAFLET if uses_map else ''}<link rel="stylesheet" href="{root}assets/site.css?v={ver('assets/site.css')}">
+<script src="{root}assets/site.js?v={ver('assets/site.js')}" defer></script>
 </head><body class="{layout.replace('plain', 'inner').replace('toc', 'inner').replace('home', 'home').replace('map', 'mappage')}">
 {STAGE}
 {body}
