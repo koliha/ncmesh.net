@@ -226,21 +226,23 @@
       var ck = d.checker || {};
       $("#mq-chips").innerHTML = (ck.error ? '<div class="hl hl-down"><i></i>checker not answering</div>' :
         '<div class="hl hl-ok" title="since it started"><i></i>checker · ' + num(ck.logins) + " logins · " + num(ck.publishes) + " publishes · " + num(ck.refused) + " refused</div>") +
-        Object.keys(d.rules).map(function (k) { return '<div class="hl" title="' + esc(d.rules[k]) + ' (last 24 h / 7 days)">' + esc(k) + ' <span class="hl-n">' + num(d.counts[k] || 0) + " / " + num(d.counts7[k] || 0) + "</span></div>"; }).join("");
+        Object.keys(d.rules).map(function (k) { return '<div class="hl" title="' + esc(k) + ' (last 24 h / 7 days)">' + esc(d.rules[k]) + ' <span class="hl-n">' + num(d.counts[k] || 0) + " / " + num(d.counts7[k] || 0) + "</span></div>"; }).join("");
       $("#mq-time").textContent = "updated " + new Date(d.server_time * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"});
       table("#mq-bans", ["Radio", "Reason", "Since", ""], d.bans.map(function (b) {
         return ['<span class="mono">' + esc(b.node) + "</span>" + (b.name ? "<small>" + esc(b.name[1] || b.name[0]) + "</small>" : ""), esc(b.reason), esc(when(b.created_ts)) + "<small>" + esc(b.created_by || "") + "</small>", btn("unban", "node", b.node, "Unban")];
       }), "No radios banned.");
       table("#mq-blocks", ["Address", "Reason", "Until", ""], d.blocks.map(function (b) {
         return ['<span class="mono">' + esc(b.ip) + "</span>" + (b.owner || b.place ? "<small>" + esc([b.owner, b.place].filter(Boolean).join(" · ")) + "</small>" : ""),
-          esc(b.reason) + "<small>" + esc(b.source) + " · " + esc(when(b.created_ts)) + "</small>", esc(when(b.expires_ts)), btn("unblock", "ip", b.ip, "Remove")];
+          esc(b.reason) + (b.tried || []).map(function (t) { return "<small>as " + esc(t.client || "(no client id)") + " · " + num(t.n) + "× · " + esc(t.why) + "</small>"; }).join("") +
+            "<small>" + esc(b.source) + " · " + esc(when(b.created_ts)) + "</small>", esc(when(b.expires_ts)), btn("unblock", "ip", b.ip, "Remove")];
       }), "No addresses blocked.");
       table("#mq-allow", ["Client id", "Note", "Added", ""], d.allow.map(function (a) {
         return ['<span class="mono">' + esc(a.client) + "</span>" + (a.prefix ? "<small>prefix</small>" : ""), esc(a.note || ""), esc(when(a.created_ts)), btn("unallow", "client", a.client, "Remove")];
       }), "Nothing allowlisted.");
-      table("#mq-ref", ["Last", "Rule", "Client", "Topic", "Address", "Times", ""], d.refusals.map(function (r) {
+      table("#mq-ref", ["Last", "Why", "Client", "Topic", "Address", "Times", ""], d.refusals.map(function (r) {
         var node = (r.client || "").match(/![0-9a-f]{8}/i);
-        return ['<span class="mono">' + esc(when(r.last_ts)) + "</span>", '<span title="' + esc(d.rules[r.rule] || "") + '">' + esc(r.rule) + "</span>",
+        return ['<span class="mono">' + esc(when(r.last_ts)) + "</span>", esc(r.why || d.rules[r.rule] || r.rule) +
+          "<small>" + esc(r.rule) + " · " + (r.strike ? "counts toward a block" : "doesn't count toward a block") + "</small>",
           '<span style="overflow-wrap:anywhere">' + esc(r.client) + "</span>" + (r.name ? "<small>" + esc(r.name[1] || r.name[0]) + "</small>" : ""),
           '<small style="opacity:.85;overflow-wrap:anywhere">' + esc(r.topic || "") + "</small>", '<span class="mono">' + esc(r.ip || "–") + "</span>", '<span class="mono">' + num(r.n) + "</span>",
           (node ? btn("ban", "node", node[0].toLowerCase(), "Ban radio") : "") + (r.ip ? btn("block", "ip", r.ip, "Block") : "") + (r.rule === "client-id" ? btn("allow", "client", r.client, "Allow") : "")];

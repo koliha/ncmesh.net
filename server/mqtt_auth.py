@@ -125,9 +125,32 @@ def unblock(ip, by='admin page'):
     if db().execute('update blocks set active=0, applied=0, removed_ts=? where ip=? and active=1', (time.time(), ip)).rowcount:
         event('unblock', ip=ip, by=by)
 
+def explain(r):
+    """A refusal row in plain words, with what the owner would change."""
+    rule, topic, user = r.get('rule'), r.get('topic') or '', r.get('username') or ''
+    if rule == 'login': return 'wrong username or password (username "%s")' % user[:40]
+    if rule == 'client-id': return "client id isn't a Meshtastic radio (!xxxxxxxx) or app: a script, bridge or other MQTT program. Allow it if you know whose it is"
+    if rule == 'banned': return 'this radio is banned'
+    if rule == 'banned-topic': return 'published under a banned radio id'
+    if rule == 'not-own-topic':
+        return "published under %s but the client is %s: relaying another radio's uploads (a bridge)" % (topic.split('/')[-1], node_of(r.get('client')) or 'a different radio')
+    if rule == 'outside':
+        if topic.startswith('msh/UNSET/'): return "the radio's LoRa region isn't set, so it uploads to msh/UNSET/ (fix: set the region to US)"
+        if topic.startswith('msh/') and not topic.startswith('msh/US'): return 'root topic is set to "msh" instead of "msh/US" (fix: MQTT root topic msh/US)'
+        return 'topic outside msh/US/'
+    return RULES.get(rule, rule)
+
 def refusals(hours=24, limit=300):
-    return [dict(r) for r in db().execute('select * from refusals where last_ts>? order by last_ts desc limit ?',
+    rows = [dict(r) for r in db().execute('select * from refusals where last_ts>? order by last_ts desc limit ?',
                                           (time.time() - hours * 3600, limit))]
+    for r in rows: r['why'] = explain(r); r['strike'] = r['rule'] in STRIKE_RULES
+    return rows
+
+def tried_from(ip, limit=4):
+    """What an address was refused for: the client ids and usernames behind its block."""
+    rows = db().execute('select rule, client, username, topic, sum(n) n from refusals where ip=? group by rule, client, username '
+                        'order by n desc limit ?', (ip, limit)).fetchall()
+    return [dict(r, why=explain(dict(r))) for r in rows]
 
 def counts(hours=24):
     return {r['rule']: r['n'] for r in db().execute('select rule, sum(n) n from refusals where last_ts>? group by rule',
@@ -187,6 +210,7 @@ class Checker:
     def acl(self, username, client, topic, acc):
         self.refresh()
         if username in self.conf.get('local_users', []): return True
+        if topic == '/will': return False   # the iPhone app's last will: asked when its socket drops (it reconnects every minute); not worth a row
         if topic.startswith('$') or not topic.startswith('msh/US/'): return self.refuse('outside', client, username, topic)
         if acc in (1, 4): return True     # reading (normally granted by the files backend before we're asked)
         self.stats['publishes'] += 1
