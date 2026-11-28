@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#081318">
+<title>NC Mesh admin</title>
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Outfit:wght@300;400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+<header class="bar g"><a class="logo" href="../"><img src="../images/ncmesh.jpg" alt="NC Mesh home" width="122" height="44"></a>
+<nav class="atabs"><a href="#online" data-tab="online">Online</a><a href="#system" data-tab="system">System</a></nav>
+<span class="muted asub" id="asub">Admin</span></header>
+<main class="adm">
+<section data-view="online" hidden>
+  <div class="ol-bar"><label>Period <select id="ol-hours" aria-label="Period"></select></label>
+    <input id="ol-q" type="search" placeholder="Search IP, DNS or owner" aria-label="Search visitors"></div>
+  <div class="card g"><h2>Visitors by day <span class="muted">last 30 days, by device</span></h2><div id="dv-chart" class="muted">Loading…</div></div>
+  <div class="card g"><h2>Visitors <span class="muted" id="vi-count"></span><button class="btn" id="vi-refresh" type="button">Refresh</button></h2>
+    <div id="vi-map" class="vi-map"></div>
+    <div class="legend vi-key"><span><i style="background:#8ff06d"></i>on the site now</span><span><i style="background:#8794a3"></i>not heard from in 10 minutes</span><span>bigger: more browsers</span></div>
+    <div class="vi-tbl"><table class="tbl" id="vi-tbl"></table></div>
+    <div class="pager" id="vi-pager" hidden></div>
+    <p class="muted vi-note">Click an address for its timeline. Background: time open in a tab that wasn't in front. Public addresses only; the LAN isn't logged. Page time is kept 30 days.</p>
+    <p class="muted vi-note" id="vi-note"></p></div>
+</section>
+<section data-view="system" hidden>
+  <div class="sy-top"><div class="hls" id="sy-health"></div><span class="muted" id="sy-time"></span></div>
+  <div class="hero" id="sy-hero"></div>
+  <div id="sy-body"></div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

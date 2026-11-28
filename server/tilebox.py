@@ -14,7 +14,8 @@ import math, sys
 
 BOX = (33.3, -85.0, 37.1, -74.8)   # south, west, north, east: NC with a margin (keep in step with site.js NC_BOX)
 WIDE = (31.5, -87.5, 39.5, -72.5)  # zoomed out, a wider box: the home page picture and big screens see past NC
-ZMIN, ZWIDE, ZMAX = 3, 8, 14        # tile zooms (512 px, so map zooms 4 to 15); WIDE up to ZWIDE, BOX above
+WORLD = (-85.0, -180.0, 85.0, 179.999)   # the admin page's visitor map sees the whole world, zoomed out
+ZMIN, ZWORLD, ZWIDE, ZMAX = 0, 4, 8, 14   # tile zooms (512 px, so map zooms 1 to 15): WORLD to ZWORLD, WIDE to ZWIDE, BOX above
 
 def tile(lat, lon, z):
     k = 2 ** z
@@ -23,7 +24,7 @@ def tile(lat, lon, z):
 
 def ranges():
     for z in range(ZMIN, ZMAX + 1):
-        s, w, n, e = WIDE if z <= ZWIDE else BOX
+        s, w, n, e = WORLD if z <= ZWORLD else WIDE if z <= ZWIDE else BOX
         (x0, y0), (x1, y1) = tile(n, w, z), tile(s, e, z)
         yield z, x0, x1, y0, y1
 

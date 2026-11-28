@@ -55,6 +55,23 @@
   }
   function num(n) { return n == null ? "–" : n.toLocaleString("en-US"); }
 
+  /* visits, for the admin page's Online tab (server/visitors.py): every 30 s each open page says which page it is,
+     whether its tab is in front, and a random id for this browser. Nothing else about the visitor is sent. */
+  (function () {
+    var page = location.href.slice(BASE.length).split(/[\/?#]/)[0] || "home", vid;
+    try { vid = localStorage.getItem("ncmesh-vid"); } catch (e) { /* storage blocked */ }
+    if (!vid) {
+      vid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      try { localStorage.setItem("ncmesh-vid", vid); } catch (e) { /* storage blocked: one id per page load */ }
+    }
+    function ping() {
+      fetch(API + "seen?v=" + encodeURIComponent(vid) + "&p=" + encodeURIComponent(page) + "&h=" + (document.hidden ? 1 : 0),
+        { cache: "no-store", keepalive: true }).catch(function () {});
+    }
+    ping(); setInterval(ping, 30000);
+    document.addEventListener("visibilitychange", ping);
+  })();
+
   /* menu */
   $$(".menu").forEach(function (b) {
     var nav = document.getElementById(b.getAttribute("aria-controls"));

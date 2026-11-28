@@ -16,3 +16,8 @@ pulled every 8 hours by `ncmesh_pull.sh` (run it by hand to publish sooner).
   checkout; restart it after pulling server changes).
 - `server/export_bans.sh` (root cron) publishes the ban list for the status page.
 - `server/seed_from_map.py`, `server/seed_detail.py` one-time seeds from the old map (already run).
+- `admin/` the admin page (https://ncmesh.net/admin/, password in /etc/nginx/ncmesh-admin.htpasswd): Online (who's on
+  the site, page time, from `server/visitors.py`) and System (web01, processes, broker, tiles, outside services, from
+  `server/admin.py`), after radiogreensboro.com's admin page. Each public page reports itself to `/api/seen` every 30 s.
+- `server/nginx-ncmesh.conf` copy of the live nginx site; `server/tilebox.py` and `server/tiles_prefetch.sh` the Esri
+  tile store (see their headers).

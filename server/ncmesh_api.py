@@ -449,19 +449,50 @@ def api_status():
     except Exception: bans = None
     return {'now': now, 'hours': hours, 'hardware': hw, 'roles': roles, 'firmware': fw.most_common(8), 'bans': bans}
 
+def api_admin_status(col):
+    import admin, visitors
+    now = int(time.time())
+    one = lambda sql, *a: q(sql, a)[0][0]
+    hours = q('select hour, packets, texts from hourly where hour>=? order by hour', (now // 3600 * 3600 - 47 * 3600,))
+    return {'server_time': now, 'system': admin.system(), 'processes': admin.processes(), 'db': admin.db_info(q),
+            'broker': broker_status(), 'tiles': admin.tile_store(), 'health': admin.health(), 'hours': hours,
+            'collector': {'last_packet': col.last_packet, 'errors': col.errors},
+            'hero': {'online': visitors.online_count(), 'visitors_today': visitors.today_count(),
+                     'nodes24': one('select count(*) from nodes where last_heard>=?', now - 86400),
+                     'packets_hour': one('select coalesce(sum(packets), 0) from hourly where hour>=?', now // 3600 * 3600),
+                     'msgs24': one('select count(*) from messages where rx>=?', now - 86400)}}
+
 class H(BaseHTTPRequestHandler):
     server_version = 'ncmesh'
     def log_message(self, *a): pass
     def send(self, body, code=200, ttl=15, ctype='application/json; charset=utf-8'):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
-        self.send_header('Cache-Control', 'public, max-age=%d' % ttl)
+        self.send_header('Cache-Control', 'public, max-age=%d' % ttl if ttl else 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
     def do_GET(self):
         u = urlparse(self.path); a = parse_qs(u.query)
         g = lambda k, d: a.get(k, [d])[0]
         try:
+            if u.path == '/api/seen':   # each open page, every 30 s (server/visitors.py)
+                import visitors
+                visitors.seen(self.headers, self.headers.get('X-Real-IP', ''), g('v', ''), g('p', ''), g('h', '0') == '1')
+                return self.send(b'{}', ttl=0)
+            if u.path.startswith('/admin/api/'):
+                # nginx asks for the password on /admin/ and sets this header there (and clears it on /api/)
+                if self.headers.get('X-NC-Admin') != '1': return self.send(b'{"error":"not found"}', 404, 0)
+                import visitors
+                k = u.path[len('/admin/api/'):]
+                if k == 'status': return self.send(json.dumps(api_admin_status(COLLECTOR), separators=(',', ':')).encode(), ttl=0)
+                if k == 'visitors': return self.send(json.dumps(visitors.snapshot(), separators=(',', ':')).encode(), ttl=0)
+                if k == 'pages':
+                    hours = min(24 * 30, max(1, float(g('hours', '24'))))
+                    return self.send(json.dumps(visitors.page_report(hours, g('ip', '').strip() or None), separators=(',', ':')).encode(), ttl=0)
+                if k == 'devices':
+                    days = min(30, max(1, int(g('days', '30'))))
+                    return self.send(json.dumps(visitors.device_days(days), separators=(',', ':')).encode(), ttl=0)
+                return self.send(b'{"error":"not found"}', 404, 0)
             if u.path == '/api/nodes':
                 days = min(30, max(1, int(g('days', '7'))))
                 return self.send(cached('n%d' % days, 30, lambda: api_nodes(days)), ttl=30)
@@ -488,7 +519,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(b'{"error":"bad request"}', 400, 0)
         self.send(b'{"error":"not found"}', 404, 0)
 
+COLLECTOR = None
+
 if __name__ == '__main__':
-    col = Collector()
+    import admin, visitors
+    col = COLLECTOR = Collector()
     threading.Thread(target=col.run, daemon=True).start()
+    visitors.start()
+    admin.start_checks(broker_status, lambda: col.last_packet)
     ThreadingHTTPServer(LISTEN, H).serve_forever()
