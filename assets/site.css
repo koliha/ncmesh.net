@@ -88,9 +88,9 @@ section.w{max-width:1180px;margin:auto;padding:72px 20px 0}
 .home .air{position:absolute;z-index:450;right:16px;top:min(calc(var(--ncy) + var(--ncw) * .3799 + 22px),calc(100vh - 380px));bottom:120px;width:330px}
 .home .nums{position:relative;z-index:460;margin-top:-74px}
 /* Wide screens: the feed runs from under the header to the stats over the ocean, and NC sits between the headline and
-   the feed (its coast may tuck under the feed's edge). */
+   the feed, shifted left so the coast clears the feed and the mountains fade under the headline. */
 @media(min-width:1200px){
- .home{--airw:340px;--ncw:clamp(440px,calc((100vw - 570px - var(--airw) - 16px) * 1.15),1000px);--ncx:570px;--ncy:120px}
+ .home{--airw:340px;--ncw:clamp(440px,calc((100vw - 570px - var(--airw) - 16px) * 1.15),1000px);--ncx:calc(570px - var(--ncw) * .14);--ncy:120px}
  .home .air{top:96px;width:var(--airw)}
 }
 @media(min-width:1200px) and (max-width:1399px){.home{--airw:300px}}
