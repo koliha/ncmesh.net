@@ -25,4 +25,6 @@ pulled every 8 hours by `ncmesh_pull.sh` (run it by hand to publish sooner).
   Meshtastic radio/app client ids only (or allowlisted), each radio publishes only under its own id, bans by radio
   id. `server/mqtt_guard.py` (root, unit ncmesh-mqtt-guard) pairs refusals with addresses from mosquitto's log,
   firewalls repeat offenders for a day (nftables table inet ncmesh_mqtt) and posts every ban and block to Discord
-  #mqtt-bans. Managed on the admin page's MQTT tab. After editing the guard, checker or units: `server/install_mqtt.sh`.
+  #mqtt-bans. Managed on the admin page's MQTT tab. `server/mqtt_report.py` (root cron, noon) posts a daily setup
+  report to #mqtt: radios refused for a wrong root topic, region or login (bad client ids left out on purpose).
+  After editing the guard, checker, report or units: `server/install_mqtt.sh`.
