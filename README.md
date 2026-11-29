@@ -28,3 +28,8 @@ pulled every 8 hours by `ncmesh_pull.sh` (run it by hand to publish sooner).
   #mqtt-bans. Managed on the admin page's MQTT tab. `server/mqtt_report.py` (root cron, noon) posts a daily setup
   report to #mqtt: radios refused for a wrong root topic, region or login (bad client ids left out on purpose).
   After editing the guard, checker, report or units: `server/install_mqtt.sh`.
+- On Air (rob 11-29): `server/onair.py` (unit ncmesh-onair, user ncmesh, bot token as a systemd credential) posts every
+  LongFast, LongTurbo and NCMesh message to the matching Discord channel under the On Air category (read-only: only the
+  bot posts). Card: name · short name, the text, footer with radio id, hops, gateways that heard it, distance. App
+  reactions become reactions on the card, replies become Discord replies; banned radios are skipped. After editing:
+  `systemctl restart ncmesh-onair`.

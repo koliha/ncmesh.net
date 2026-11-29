@@ -1,0 +1,23 @@
+[Unit]
+Description=NC Mesh On Air (LongFast, LongTurbo and NCMesh messages to the Discord On Air channels)
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+User=ncmesh
+Group=ncmesh
+EnvironmentFile=-/etc/ncmesh/mqtt-local.env
+# the bot token stays root-only on disk: systemd hands this service a private copy
+LoadCredential=discord:/etc/ncmesh/discord.env
+ExecStart=/opt/ncmesh-venv/bin/python /var/www/ncmesh/server/onair.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ncmesh
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
