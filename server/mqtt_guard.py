@@ -9,7 +9,7 @@
      timeouts, so they expire by themselves) and in mqtt_auth.db (re-applied after a reboot).
   3. Posts each ban, unban, block, unblock and allowlist change to Discord's #mqtt-bans (rob 11-28: "Any bans
      should be posted to mqtt-bans with info/reason (including IP)"), with the address's owner and location."""
-import ipaddress, json, os, re, subprocess, sys, time, urllib.request
+import ipaddress, json, os, re, stat, subprocess, sys, time, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mqtt_auth as A   # noqa: E402
@@ -24,7 +24,7 @@ CONNECT = re.compile(r'^(\d+): New client connected from \[?([0-9a-fA-F.:]+?)\]?
 NEWCONN = re.compile(r'^(\d+): New connection from \[?([0-9a-fA-F.:]+?)\]?:(\d+) on port')
 REFUSED = re.compile(r'^(\d+): Client (\S+) disconnected, not authorised\.')
 
-client_ip = {}     # client id -> (ip, time)
+client_ip = {}     # client id -> (ip, when we read it, the log line's time, 'connect' or 'refused')
 pending = []       # [(time, ip)] connections not yet logged in
 
 # ---------------------------------------------------------------- nftables
@@ -87,7 +87,7 @@ def read_log(tail):
     for line in tail.lines():
         m = CONNECT.match(line)
         if m:
-            client_ip[m.group(4)] = (m.group(2), t)
+            client_ip[m.group(4)] = (m.group(2), t, int(m.group(1)), 'connect')
             ip = m.group(2)
             for i, p in enumerate(pending):
                 if p[1] == ip: del pending[i]; break
@@ -104,16 +104,26 @@ def read_log(tail):
             ts = int(m.group(1))
             fits = [i for i, p in enumerate(pending) if 0 <= ts - p[0] <= 2]
             if fits and len({pending[i][1] for i in fits}) == 1:
-                client_ip[m.group(2)] = (pending[fits[-1]][1], t)
+                client_ip[m.group(2)] = (pending[fits[-1]][1], t, ts, 'refused')
             for i in reversed(fits[-1:]): del pending[i]
     del pending[:max(0, len(pending) - 200)]
     pending[:] = [p for p in pending if t - p[0] < 60]
     for k in [k for k, v in client_ip.items() if t - v[1] > 7 * 86400]: del client_ip[k]
 
+LOGIN_RULES = ('login', 'client-id', 'banned')   # refused at login; the rest are publishes by a connected client
+
+def fits(r, hit):
+    """Whether a client id's last known address is this refusal's. A refused login only takes the address paired with
+    a refusal at the same moment, never an older one: radio ids are public, and an address the id used earlier (up to a
+    week) could be its owner's, not whoever just failed to log in as it."""
+    ip, _, ts, how = hit
+    if r['rule'] in LOGIN_RULES: return how == 'refused' and r['ts'] - 5 <= ts <= r['last_ts'] + 5
+    return how == 'connect' and ts <= r['last_ts'] + 5
+
 def fill_ips():
-    for r in A.db().execute("select id, client from refusals where ip is null and last_ts>?", (time.time() - 3600,)).fetchall():
+    for r in A.db().execute("select id, client, rule, ts, last_ts from refusals where ip is null and last_ts>?", (time.time() - 3600,)).fetchall():
         hit = client_ip.get(r['client'])
-        if hit: A.db().execute('update refusals set ip=? where id=?', (hit[0], r['id']))
+        if hit and fits(r, hit): A.db().execute('update refusals set ip=? where id=?', (hit[0], r['id']))
 
 def strikes():
     """Block an address with STRIKES refusals that count in WINDOW (after a manual unblock, only the ones since)."""
@@ -152,7 +162,7 @@ def who(ip):
     except Exception: pass
     try:
         import maxminddb
-        d = maxminddb.open_database('/var/lib/ncmesh/dbip-city-lite.mmdb').get(ip) or {}
+        with maxminddb.open_database('/var/lib/ncmesh/dbip-city-lite.mmdb') as r: d = r.get(ip) or {}
         nm = lambda x: (x or {}).get('names', {}).get('en')
         place = ', '.join(x for x in (nm(d.get('city')), nm((d.get('subdivisions') or [{}])[0]), (d.get('country') or {}).get('iso_code')) if x)
         if place: out.append(place)
@@ -250,10 +260,13 @@ def fix_owner():
     import pwd
     u = pwd.getpwnam('ncmesh')
     for suffix in ('', '-wal', '-shm'):
-        p = A.DB + suffix
+        try: fd = os.open(A.DB + suffix, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)   # never through a link the ncmesh account planted
+        except OSError: continue
         try:
-            if os.stat(p).st_uid != u.pw_uid: os.chown(p, u.pw_uid, u.pw_gid)
+            st = os.fstat(fd)
+            if stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_uid != u.pw_uid: os.fchown(fd, u.pw_uid, u.pw_gid)
         except OSError: pass
+        finally: os.close(fd)
 
 def main():
     A.setup(); fix_owner(); ensure_table(); reapply_all()

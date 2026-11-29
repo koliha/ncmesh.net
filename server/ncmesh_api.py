@@ -161,8 +161,13 @@ class Collector:
             self.count(now, bool(data and data.portnum == P.TEXT_MESSAGE_APP))
             self.touch(src, now)
             gw = se.gateway_id
+            # The gateway named inside the envelope is the uploader's word: trust it only when it matches the topic's
+            # radio id, which the checker makes every client publish under its own (map reports go to .../map/ with
+            # no id: there the uploader must be the radio reporting itself)
+            last = topic.rsplit('/', 1)[-1]
+            trusted = gw == last if last.startswith('!') else gw == nid(src)
             hops = p.hop_start - p.hop_limit if p.hop_start >= p.hop_limit and p.hop_start else None
-            if gw.startswith('!') and len(gw) == 9:
+            if trusted and gw.startswith('!') and len(gw) == 9:
                 g = int(gw[1:], 16); self.touch(g, now)
                 self.c.execute('update nodes set gateway_time=? where id=?', (now, g))
                 if g != src:
@@ -547,12 +552,21 @@ class H(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get('Content-Length') or 0)
             p = json.loads(self.rfile.read(min(n, 65536)) or b'{}')
+            if not isinstance(p, dict): raise ValueError('expected a JSON object')
             out = api_admin_mqtt_post(u.path[len('/admin/api/mqtt/'):], p)
             return self.send(json.dumps(dict(out, ok=True)).encode(), ttl=0)
         except KeyError:
             return self.send(b'{"error":"not found"}', 404, 0)
         except ValueError as e:
             return self.send(json.dumps({'error': str(e)}).encode(), 400, 0)
+        except Exception as e:
+            self.fail(e)
+    def fail(self, e):
+        """An unexpected error: log it and answer 500 rather than dropping the connection (a gone client needs neither)."""
+        if isinstance(e, (BrokenPipeError, ConnectionResetError)): return
+        print('api: %s %s failed: %r' % (self.command, self.path[:200], e), flush=True)
+        try: self.send(b'{"error":"server error"}', 500, 0)
+        except OSError: pass
     def send(self, body, code=200, ttl=15, ctype='application/json; charset=utf-8'):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
@@ -587,6 +601,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(cached('n%d' % days, 30, lambda: api_nodes(days)), ttl=30)
             if u.path == '/api/messages':
                 ch = g('ch', ''); before = int(g('before', '0')); limit = min(200, max(1, int(g('limit', '50'))))
+                if ch not in CHANNELS: ch = ''   # (all channels; and made-up names don't each get a cache entry)
                 return self.send(cached('m%s%d%d' % (ch, before, limit), 10, lambda: api_messages(ch, before, limit)), ttl=10)
             if u.path == '/api/links':
                 days = min(DETAIL_DAYS, max(1, int(g('days', '7'))))
@@ -608,9 +623,14 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/status': return self.send(cached('st', 60, api_status), ttl=60)
         except ValueError:
             return self.send(b'{"error":"bad request"}', 400, 0)
+        except Exception as e:
+            return self.fail(e)
         self.send(b'{"error":"not found"}', 404, 0)
 
 COLLECTOR = None
+
+class Server(ThreadingHTTPServer):
+    request_queue_size = 64   # (the default 5 is easily overrun by a burst)
 
 if __name__ == '__main__':
     import admin, visitors
@@ -618,4 +638,4 @@ if __name__ == '__main__':
     threading.Thread(target=col.run, daemon=True).start()
     visitors.start()
     admin.start_checks(broker_status, lambda: col.last_packet or q('select max(last_heard) from nodes')[0][0])
-    ThreadingHTTPServer(LISTEN, H).serve_forever()
+    Server(LISTEN, H).serve_forever()

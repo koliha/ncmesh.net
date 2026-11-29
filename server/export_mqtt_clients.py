@@ -5,7 +5,7 @@ as /usr/local/bin/ncmesh_export_mqtt_clients.py, /etc/cron.d/ncmesh-mqtt-clients
 The established connections to :1883 come from /proc/net/tcp; mosquitto's log (root-only) says which client id each
 address:port connected as ("New client connected from 1.2.3.4:5678 as MeshtasticAndroidMqttProxy-!542f8ef4-...").
 Writes /var/lib/ncmesh/mqtt_clients.json: [{ip, port, client, since}]. Loopback (this server's own clients) is left out."""
-import ipaddress, json, os, re, socket, time
+import ipaddress, json, os, re, socket, tempfile, time
 
 LOG, LOG1 = '/var/log/mosquitto/mosquitto.log', '/var/log/mosquitto/mosquitto.log.1'
 OUT = '/var/lib/ncmesh/mqtt_clients.json'
@@ -49,9 +49,17 @@ def main():
     names = who(set(now))
     rows = [{'ip': ip, 'port': port, 'client': names.get((ip, port), (None, None))[0], 'since': names.get((ip, port), (None, None))[1]}
             for ip, port in now]
-    tmp = OUT + '.tmp'
-    with open(tmp, 'w') as f: json.dump({'updated': int(time.time()), 'clients': rows}, f)
-    os.chmod(tmp, 0o644); os.replace(tmp, OUT)
+    # root writes in a folder the ncmesh account owns: a new file of our own (mkstemp never opens an existing path, so a
+    # planted symlink can't redirect the write), then a rename, which replaces a link rather than following it
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(OUT), prefix='.mqtt_clients.', suffix='.tmp')
+    try:
+        os.fchmod(fd, 0o644)
+        with os.fdopen(fd, 'w') as f: json.dump({'updated': int(time.time()), 'clients': rows}, f)
+        os.replace(tmp, OUT)
+    except BaseException:
+        try: os.unlink(tmp)
+        except OSError: pass
+        raise
 
 if __name__ == '__main__':
     main()

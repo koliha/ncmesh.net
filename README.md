@@ -14,7 +14,6 @@ pulled every 8 hours by `ncmesh_pull.sh` (run it by hand to publish sooner).
   and traceroutes in SQLite. It answers `/api/nodes`, `/api/messages`, `/api/stats`, `/api/status`,
   `/api/links`, `/api/node` on 127.0.0.1:8088 (systemd unit `server/ncmesh-api.service`, which runs the live
   checkout; restart it after pulling server changes).
-- `server/seed_from_map.py`, `server/seed_detail.py` one-time seeds from the old map (already run).
 - `admin/` the admin page (https://ncmesh.net/admin/, password in /etc/nginx/ncmesh-admin.htpasswd): Online (who's on
   the site, page time, from `server/visitors.py`) and System (web01, processes, broker, tiles, outside services, from
   `server/admin.py`), after radiogreensboro.com's admin page. Each public page reports itself to `/api/seen` every 30 s.

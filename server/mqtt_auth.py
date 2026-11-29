@@ -51,7 +51,12 @@ _local = threading.local()
 def db():
     c = getattr(_local, 'c', None)
     if c is None:
+        # The guard opens this as root, in a folder the ncmesh account can write: never through a symlink (SQLite
+        # itself refuses symlinked -wal and -shm files, and names the file it really opened, links resolved)
+        if os.path.islink(DB): raise RuntimeError('%s is a symlink: not opening it' % DB)
         c = sqlite3.connect(DB, timeout=10, isolation_level=None)
+        if c.execute('pragma database_list').fetchone()[2] != os.path.abspath(DB):
+            c.close(); raise RuntimeError('%s resolved somewhere else: not using it' % DB)
         c.row_factory = sqlite3.Row
         c.execute('pragma journal_mode=wal'); c.execute('pragma synchronous=normal'); c.execute('pragma busy_timeout=10000')
         _local.c = c
@@ -238,6 +243,9 @@ class Checker:
 
 CHECK = Checker()
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 64   # a broker restart sends every client's login at once (the default queue is 5)
+
 class H(BaseHTTPRequestHandler):
     server_version = 'ncmesh-mqtt-auth'
     def log_message(self, *a): pass
@@ -282,4 +290,4 @@ if __name__ == '__main__':
     setup(); CHECK.refresh()
     threading.Thread(target=prune, daemon=True).start()
     print('mqtt-auth: listening on %s:%d' % LISTEN, flush=True)
-    ThreadingHTTPServer(LISTEN, H).serve_forever()
+    Server(LISTEN, H).serve_forever()
