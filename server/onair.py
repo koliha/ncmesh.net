@@ -90,9 +90,8 @@ def card(m, nc):
         if far is not None: foot.append('%.0f mi' % far if far >= 1 else 'under 1 mi')
     if m.get('self_up'): foot.append('sent from a gateway')
     if m['copies'] and all(v for _, v in m['copies'].values()): foot.append('via MQTT')
-    # '-# ' + a zero-width space: an empty line of Discord's small subtext, about half a line between name and message,
-    # and another under the message so the footer sits farther off (rob: at least 1.5x the gap above)
-    return {'description': head + '\n-# \u200b\n' + esc(m['text']) + '\n-# \u200b', 'color': GREEN, 'footer': {'text': ' · '.join(foot)},
+    # '-# ' + a zero-width space: an empty line in Discord's smallest text (subtext), a little gap between name and message
+    return {'description': head + '\n-# \u200b\n' + esc(m['text']), 'color': GREEN, 'footer': {'text': ' · '.join(foot)},
             'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(m['first']))}
 
 class Relay:
