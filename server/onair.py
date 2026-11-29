@@ -4,11 +4,13 @@ under the On Air category (rob 11-29). One card per message: name · short name,
 hops, the gateways that heard it, and how far the farthest one is.
 
 It waits a few seconds after the first copy so the other gateways' copies arrive, and edits the card for a few minutes
-if more come in. A reaction sent from the app becomes the same emoji on the original card; a reply becomes a Discord
-reply. Banned radios are never posted.
+if more come in. Reactions sent from the app are listed on a second line under the original card's footer, with counts
+(rob: not Discord reactions, which the bot can only add once each); a reply becomes a Discord reply. Banned radios are
+never posted.
 
   onair.py                    run (unit ncmesh-onair, user ncmesh; the Discord token comes in as a systemd credential)
   onair.py --backfill HOURS   post the site's stored messages from the last HOURS first (they have no gateway list)
+  onair.py --reactions        bring every card's reactions up to date from the site's database (once, after 11-29)
 """
 import json, math, os, re, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import paho.mqtt.client as mqtt
@@ -57,8 +59,25 @@ def db():
     c.execute('pragma journal_mode=wal')
     c.execute('create table if not exists posts(src integer, pkt integer, channel text, discord text, ts real, '
               'primary key(src, pkt))')
+    c.execute('create table if not exists reacts(channel text, orig integer, src integer, pkt integer, emoji text, '
+              'primary key(src, pkt))')
     c.execute('delete from posts where ts<?', (time.time() - 30 * 86400,))
+    c.execute('delete from reacts where not exists(select 1 from posts p where p.pkt=reacts.orig and p.channel=reacts.channel)')
     return c
+
+def react_line(c, channel, orig):
+    """'👋 2 · ❤️' for the reactions to a message, in the order they first came."""
+    rows = c.execute('select emoji, count(*) from reacts where channel=? and orig=? group by emoji order by min(rowid)', (channel, orig)).fetchall()
+    return ' · '.join(e + (' %d' % n if n > 1 else '') for e, n in rows)
+
+def show_reacts(c, channel, orig, discord_id):
+    """Rewrite a posted card's footer: its first line as it is, the reactions under it."""
+    ch = CHANNELS[channel]
+    e = discord('GET', '/channels/%s/messages/%s' % (ch, discord_id))['embeds'][0]
+    foot = e['footer']['text'].split('\n')[0]; line = react_line(c, channel, orig)
+    discord('PATCH', '/channels/%s/messages/%s' % (ch, discord_id), {'embeds': [{
+        'description': e['description'], 'color': e.get('color', GREEN), 'timestamp': e.get('timestamp'),
+        'footer': {'text': foot + ('\n' + line if line else '')}}]})
 
 def miles(a, b):
     la1, la2, dl = math.radians(a[0]), math.radians(b[0]), math.radians(b[1] - a[1])
@@ -66,7 +85,7 @@ def miles(a, b):
 
 def plural(n, w): return '%d %s%s' % (n, w, '' if n == 1 else 's')
 
-def card(m, nc):
+def card(m, nc, c=None):
     """The embed for a message: m has src, text, first, copies (gateway id -> (hops, via_mqtt)), self_up, backfill."""
     src = m['src']
     n = nc.execute('select long_name, short_name, lat, lon, first_heard from nodes where id=?', (src,)).fetchone() or (None,) * 5
@@ -90,7 +109,8 @@ def card(m, nc):
         if far is not None: foot.append('%.0f mi' % far if far >= 1 else 'under 1 mi')
     if m.get('self_up'): foot.append('sent from a gateway')
     if m['copies'] and all(v for _, v in m['copies'].values()): foot.append('via MQTT')
-    return {'description': head + '\n' + esc(m['text']), 'color': GREEN, 'footer': {'text': ' · '.join(foot)},
+    line = react_line(c, m['channel'], m['pkt']) if c is not None and m.get('pkt') else ''
+    return {'description': head + '\n' + esc(m['text']), 'color': GREEN, 'footer': {'text': ' · '.join(foot) + ('\n' + line if line else '')},
             'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(m['first']))}
 
 class Relay:
@@ -147,11 +167,14 @@ class Relay:
         ch = CHANNELS[m['channel']]
         if c.execute('select 1 from posts where src=? and pkt=?', (m['src'], m['pkt'])).fetchone(): return
         orig = c.execute('select discord from posts where pkt=? and channel=?', (m['reply'], m['channel'])).fetchone() if m['reply'] else None
-        if m['emoji'] and m['reply']:   # a reaction: the same emoji on the original card, or nothing
-            if orig:
-                e = m['text'].strip()[:32]
-                try: discord('PUT', '/channels/%s/messages/%s/reactions/%s/@me' % (ch, orig[0], urllib.parse.quote(e)))
-                except urllib.error.HTTPError as ex: print('onair: reaction %r refused: %s' % (e, ex.code), flush=True)
+        if m['emoji'] and m['reply']:   # a reaction: listed under the original card's footer, or nothing
+            if orig and orig[0]:
+                c.execute('insert or ignore into reacts values(?,?,?,?,?)', (m['channel'], m['reply'], m['src'], m['pkt'], m['text'].strip()[:16]))
+                with self.lock:
+                    live = next((x for x in self.live.values() if x['pkt'] == m['reply'] and x['channel'] == m['channel']), None)
+                    editing = bool(live and live['discord'] not in (None, 'done'))
+                    if editing: live['dirty'] = True   # still being edited: the next edit shows it
+                if not editing: show_reacts(c, m['channel'], m['reply'], orig[0])
             c.execute('insert or ignore into posts values(?,?,?,?,?)', (m['src'], m['pkt'], m['channel'], None, time.time()))
             return
         if self.flood(m['src']):
@@ -181,7 +204,7 @@ class Relay:
                 for m in edits:
                     if m['discord'] == 'done': continue
                     with self.lock: m['dirty'] = False; m['edited'] = time.time()
-                    try: discord('PATCH', '/channels/%s/messages/%s' % (CHANNELS[m['channel']], m['discord']), {'embeds': [card(m, nc)]})
+                    try: discord('PATCH', '/channels/%s/messages/%s' % (CHANNELS[m['channel']], m['discord']), {'embeds': [card(m, nc, c)]})
                     except Exception as e: print('onair: edit failed: %r' % e, flush=True)
             finally:
                 nc.close()
@@ -202,9 +225,24 @@ def backfill(hours):
         n += 1; time.sleep(1.2)
     print('onair: backfilled %d messages from the last %g hours' % (n, hours), flush=True)
 
+def fix_reactions():
+    """Once: take the bot's Discord reactions off every card and list the site's recorded reactions under the footers."""
+    c = db(); nc = ro(NC_DB)
+    for src, pkt, ch, emo, orig in nc.execute('select src, pkt, channel, text, reply from messages where emoji=1 and reply is not null'):
+        if ch in CHANNELS: c.execute('insert or ignore into reacts values(?,?,?,?,?)', (ch, orig, src, pkt, emo.strip()[:16]))
+    for ch, orig, did in c.execute('select distinct r.channel, r.orig, p.discord from reacts r join posts p on p.pkt=r.orig and '
+                                   'p.channel=r.channel where p.discord is not null').fetchall():
+        for r in discord('GET', '/channels/%s/messages/%s' % (CHANNELS[ch], did)).get('reactions', []):
+            if r.get('me'): discord('DELETE', '/channels/%s/messages/%s/reactions/%s/@me' % (CHANNELS[ch], did, urllib.parse.quote(r['emoji']['name'])))
+        show_reacts(c, ch, orig, did)
+        print('onair: %s card %s: %s' % (ch, did, react_line(c, ch, orig)), flush=True)
+        time.sleep(1)
+
 TOKEN = token()
 
 if __name__ == '__main__':
+    if '--reactions' in sys.argv:
+        fix_reactions(); sys.exit()
     if '--backfill' in sys.argv:
         backfill(float(sys.argv[sys.argv.index('--backfill') + 1])); sys.exit()
     relay = Relay()
