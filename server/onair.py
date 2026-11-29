@@ -76,7 +76,7 @@ def show_reacts(c, channel, orig, discord_id):
     e = discord('GET', '/channels/%s/messages/%s' % (ch, discord_id))['embeds'][0]
     foot = e['footer']['text'].split('\n')[0]; line = react_line(c, channel, orig)
     discord('PATCH', '/channels/%s/messages/%s' % (ch, discord_id), {'embeds': [{
-        'description': e['description'], 'color': e.get('color', GREEN), 'timestamp': e.get('timestamp'),
+        'title': e.get('title'), 'url': e.get('url'), 'description': e['description'], 'color': e.get('color', GREEN), 'timestamp': e.get('timestamp'),
         'footer': {'text': foot + ('\n' + line if line else '')}}]})
 
 def miles(a, b):
@@ -89,9 +89,11 @@ def card(m, nc, c=None):
     """The embed for a message: m has src, text, first, copies (gateway id -> (hops, via_mqtt)), self_up, backfill."""
     src = m['src']
     n = nc.execute('select long_name, short_name, lat, lon, first_heard from nodes where id=?', (src,)).fetchone() or (None,) * 5
-    head = '**[%s](https://ncmesh.net/map/?node=%s)**' % (esc(n[0] or nid(src)), nid(src)) + (' · ' + esc(n[1]) if n[1] else '')
+    # the name line is the card's title: plain text in Discord (no markdown, so nothing to escape; escapes inside a
+    # markdown link's text show as backslashes), linked to the radio on our map
+    head = (n[0] or nid(src)) + (' · ' + n[1] if n[1] else '')
     earlier = nc.execute('select count(*) from messages where src=? and rx<?', (src, m['first'] - 60)).fetchone()[0]
-    if not m.get('backfill') and not earlier and n[4] and n[4] > time.time() - NEW_DAYS * 86400: head += ' · 👋 *new radio*'
+    if not m.get('backfill') and not earlier and n[4] and n[4] > time.time() - NEW_DAYS * 86400: head += ' · 👋 new radio'
     foot = [nid(src)]
     hops = [h for h, _ in m['copies'].values() if h is not None]
     if m.get('backfill'): hops = [m['hops']] if m.get('hops') is not None else []
@@ -110,7 +112,7 @@ def card(m, nc, c=None):
     if m.get('self_up'): foot.append('sent from a gateway')
     if m['copies'] and all(v for _, v in m['copies'].values()): foot.append('via MQTT')
     line = react_line(c, m['channel'], m['pkt']) if c is not None and m.get('pkt') else ''
-    return {'description': head + '\n' + esc(m['text']), 'color': GREEN, 'footer': {'text': ' · '.join(foot) + ('\n' + line if line else '')},
+    return {'title': head[:256], 'url': 'https://ncmesh.net/map/?node=' + nid(src), 'description': esc(m['text']), 'color': GREEN, 'footer': {'text': ' · '.join(foot) + ('\n' + line if line else '')},
             'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(m['first']))}
 
 class Relay:
@@ -238,9 +240,25 @@ def fix_reactions():
         print('onair: %s card %s: %s' % (ch, did, react_line(c, ch, orig)), flush=True)
         time.sleep(1)
 
+def retitle():
+    """Once (11-29): cards posted with the name as a markdown link in the description get it as the title instead."""
+    c = db(); n = 0
+    for ch, did in c.execute('select channel, discord from posts where discord is not null order by ts').fetchall():
+        e = discord('GET', '/channels/%s/messages/%s' % (CHANNELS[ch], did))['embeds'][0]
+        m = re.match(r'\*\*\[(.*)\]\((https://ncmesh\.net/map/\?node=![0-9a-f]{8})\)\*\*(.*?)\n(.*)$', e.get('description', ''), re.S)
+        if not m or e.get('title'): continue
+        unesc = lambda x: re.sub(r'\\(.)', r'\1', x)
+        title = unesc(m.group(1)) + unesc(m.group(3)).replace('*new radio*', 'new radio')
+        discord('PATCH', '/channels/%s/messages/%s' % (CHANNELS[ch], did), {'embeds': [{'title': title[:256], 'url': m.group(2),
+            'description': m.group(4), 'color': e.get('color', GREEN), 'timestamp': e.get('timestamp'), 'footer': {'text': e['footer']['text']}}]})
+        n += 1; time.sleep(1)
+    print('onair: retitled %d cards' % n, flush=True)
+
 TOKEN = token()
 
 if __name__ == '__main__':
+    if '--retitle' in sys.argv:
+        retitle(); sys.exit()
     if '--reactions' in sys.argv:
         fix_reactions(); sys.exit()
     if '--backfill' in sys.argv:
