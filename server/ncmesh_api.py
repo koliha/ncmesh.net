@@ -68,7 +68,7 @@ NODE_COLUMNS = (('region', 'text'), ('preset', 'text'), ('defch', 'integer'),
                 ('temp', 'real'), ('hum', 'real'), ('press', 'real'), ('env_time', 'integer'))
 # messages.gateways = distinct gateways that uploaded it, not counting the sender's own upload (own=1); reply = the
 # packet id it answers, emoji=1 when that's an app reaction (shown on the original, not as a message)
-MSG_COLUMNS = (('reply', 'integer'), ('emoji', 'integer'), ('own', 'integer'))
+MSG_COLUMNS = (('reply', 'integer'), ('emoji', 'integer'), ('own', 'integer'), ('mqtt', 'integer'))   # mqtt=1: every gateway got it over MQTT
 # links.a was heard by links.b
 
 def db(shared=False):
@@ -203,8 +203,8 @@ class Collector:
                         elif trusted and gw.startswith('!') and len(gw) == 9 and self.c.execute(
                                 'insert or ignore into msg_gw values(?,?,?)', (src, p.id, int(gw[1:], 16))).rowcount:
                             self.c.execute('update messages set gateways=coalesce(gateways,0)+1, hops=case when ? is null '
-                                           'then hops else min(coalesce(hops,99), ?) end where src=? and pkt=?',
-                                           (hops, hops, src, p.id))
+                                           'then hops else min(coalesce(hops,99), ?) end, mqtt=min(coalesce(mqtt,1), ?) '
+                                           'where src=? and pkt=?', (hops, hops, 1 if p.via_mqtt else 0, src, p.id))
             elif port == P.NODEINFO_APP:
                 u = mesh_pb2.User.FromString(data.payload)
                 self.c.execute('update nodes set long_name=?, short_name=?, hw=coalesce(?, hw), role=? where id=?',
@@ -473,18 +473,33 @@ def api_messages(ch, before, limit):
     if before: w.append('m.id<?'); args.append(before)
     # an app reaction shows on the message it reacts to; one whose message we never got stays a message of its own
     w.append('not (coalesce(m.emoji, 0)=1 and exists(select 1 from messages o where o.pkt=m.reply and o.channel=m.channel and o.id<>m.id))')
-    rows = q('select m.id, m.src, n.short_name, n.long_name, m.channel, m.text, m.rx, m.hops, m.gateways, m.own, m.pkt '
+    # new: the radio's first message we have, from a radio first heard within a week of sending it
+    rows = q('select m.id, m.src, n.short_name, n.long_name, m.channel, m.text, m.rx, m.hops, m.gateways, m.own, m.pkt, m.mqtt, '
+             'n.lat, n.lon, (n.first_heard > m.rx - 7*86400 and not exists(select 1 from messages e where e.src=m.src and e.id<m.id)) '
              'from messages m left join nodes n on n.id=m.src where ' + ' and '.join(w) +
              ' order by m.id desc limit ?', args + [limit])
-    reacts = {}
+    reacts, gws = {}, {}
     if rows:
+        marks = ','.join('?' * len(rows)); pkts = [r[10] for r in rows]
         for pkt, ch, emo, n in q('select reply, channel, text, count(*) from messages where emoji=1 and reply in (%s) '
-                                 'group by reply, channel, text order by min(id)' % ','.join('?' * len(rows)), [r[10] for r in rows]):
+                                 'group by reply, channel, text order by min(id)' % marks, pkts):
             reacts.setdefault((pkt, ch), []).append([emo.strip()[:16], n])
-    return {'now': int(time.time()), 'messages': [
-        {'id': r[0], 'from': nid(r[1]), 'short': r[2], 'long': r[3], 'ch': r[4], 'text': r[5], 'rx': r[6], 'hops': r[7], 'gw': r[8],
-         'own': bool(r[9]), 'reacts': reacts.get((r[10], r[4]), [])}
-        for r in rows]}
+        for src, pkt, g, short, lat, lon in q('select g.src, g.pkt, g.gw, n.short_name, n.lat, n.lon from msg_gw g '
+                                              'left join nodes n on n.id=g.gw where g.pkt in (%s)' % marks, pkts):
+            gws.setdefault((src, pkt), []).append((short or nid(g), lat, lon))
+    out = []
+    for r in rows:
+        heard = gws.get((r[1], r[10]), [])
+        far = max([miles((r[12], r[13]), (la, lo)) for _, la, lo in heard if la is not None and r[12] is not None], default=None)
+        out.append({'id': r[0], 'from': nid(r[1]), 'short': r[2], 'long': r[3], 'ch': r[4], 'text': r[5], 'rx': r[6], 'hops': r[7],
+                    'gw': r[8], 'own': bool(r[9]), 'mqtt': bool(r[11]) and bool(heard), 'new': bool(r[14]),
+                    'gws': sorted(x[0] for x in heard), 'far': round(far, 1) if far is not None else None,
+                    'reacts': reacts.get((r[10], r[4]), [])})
+    return {'now': int(time.time()), 'messages': out}
+
+def miles(a, b):
+    la1, la2, dl = math.radians(a[0]), math.radians(b[0]), math.radians(b[1] - a[1])
+    return 3958.8 * 2 * math.asin(math.sqrt(math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin(dl / 2) ** 2))
 
 def api_stats():
     now = int(time.time())

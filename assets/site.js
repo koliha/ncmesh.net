@@ -114,23 +114,35 @@
     if (!list || !list.length) return;
     box = el("div", "reacts"); box.setAttribute("data-k", key);
     list.forEach(function (r) { box.appendChild(el("span", null, r[0] + (r[1] > 1 ? " " + r[1] : ""))); });
-    $(".body", row).appendChild(box);
+    var body = $(".body", row), info = $(".info", body);
+    body.insertBefore(box, info || null);
   }
+  /* a message like its Discord card: long · short name (to the map) · new radio, then the text, reactions, and a small
+     line with the radio id, hops, the gateways that heard it and the farthest one's distance */
   function msgEl(m, now) {
     var row = el("div", "msg"); row.setAttribute("data-id", m.id);
     row.appendChild(el("div", "av", m.short || m.from.slice(-4)));
     var body = el("div", "body");
     var meta = el("div", "meta");
-    meta.appendChild(el("span", "who", m.long || m.from));
-    meta.appendChild(el("span", "ch", m.ch));
-    var t = el("span", null, ago(m.rx, now)); t.setAttribute("data-ts", m.rx); meta.appendChild(t);
-    if (m.hops != null && m.hops < 99) meta.appendChild(el("span", null, m.hops === 0 ? "direct" : m.hops + (m.hops === 1 ? " hop" : " hops")));
-    if (m.gw) meta.appendChild(el("span", null, "heard by " + m.gw + (m.gw === 1 ? " gateway" : " gateways")));
-    if (m.own) meta.appendChild(el("span", null, "sent from a gateway"));
+    var who = el("a", "who", m.long || m.from); who.href = BASE + "map/?node=" + m.from; meta.appendChild(who);
+    if (m.short && m.long) meta.appendChild(el("span", "sep", m.short));
+    if (m.new) meta.appendChild(el("span", "sep newr", "👋 new radio"));
+    var right = el("span", "when");
+    right.appendChild(el("span", "ch", m.ch));
+    var t = el("span", null, ago(m.rx, now)); t.setAttribute("data-ts", m.rx); right.appendChild(t);
+    meta.appendChild(right);
     body.appendChild(meta);
     body.appendChild(el("div", "txt", m.text));
     row.appendChild(body);
     setReacts(row, m.reacts);
+    var info = [m.from];
+    if (m.hops != null && m.hops < 99) info.push(m.hops === 0 ? "direct" : m.hops + (m.hops === 1 ? " hop" : " hops"));
+    if (m.gw) info.push("heard by " + m.gw + (m.gw === 1 ? " gateway" : " gateways") +
+      (m.gws && m.gws.length ? ": " + m.gws.slice(0, 6).join(", ") + (m.gws.length > 6 ? " +" + (m.gws.length - 6) : "") : ""));
+    if (m.far != null) info.push(m.far >= 1 ? Math.round(m.far) + " mi" : "under 1 mi");
+    if (m.own) info.push("sent from a gateway");
+    if (m.mqtt) info.push("via MQTT");
+    body.appendChild(el("div", "info", info.join(" · ")));
     return row;
   }
   $$("[data-feed]").forEach(function (feed) {

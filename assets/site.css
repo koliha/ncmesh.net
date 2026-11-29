@@ -50,7 +50,8 @@ footer p{margin:0;opacity:.55}
 .msg{display:flex;gap:10px;padding:10px 0;border-top:1px solid #ffffff14}
 .av{flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2f6b5a,var(--green));color:#06210a;font:700 10px Outfit;display:grid;place-items:center;overflow:hidden;text-align:center;line-height:1}
 .msg .body{min-width:0;flex:1}
-.meta{font-size:12px;opacity:.75;display:flex;gap:4px 8px;flex-wrap:wrap}.who{font-weight:500;opacity:1;overflow-wrap:anywhere}.ch{color:var(--green2)}
+.meta{font-size:13px;display:flex;gap:2px 6px;flex-wrap:wrap;align-items:baseline}.who{font-weight:600;color:var(--text);text-decoration:none;overflow-wrap:anywhere}a.who:hover{text-decoration:underline}.meta .sep{opacity:.75}.meta .sep::before{content:"·";margin-right:6px}.meta .newr{opacity:1}.meta .when{margin-left:auto;font-size:12px;opacity:.7;display:flex;gap:8px}.ch{color:var(--green2)}
+.info{font-size:11.5px;opacity:.6;margin-top:4px;overflow-wrap:anywhere}
 .txt{overflow-wrap:anywhere;font-size:15px;line-height:1.4;white-space:pre-wrap}
 .reacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.reacts span{font-size:13px;line-height:20px;padding:0 8px;border-radius:10px;background:#ffffff14}
 .empty{padding:20px 0;opacity:.7;font-weight:300}
