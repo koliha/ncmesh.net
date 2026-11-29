@@ -106,8 +106,18 @@
   stats(); setInterval(stats, 60000);
 
   /* message feeds */
+  /* app reactions sit under the message they react to: one chip per emoji, with a count past one */
+  function setReacts(row, list) {
+    var box = $(".reacts", row), key = JSON.stringify(list || []);
+    if (box && box.getAttribute("data-k") === key) return;
+    if (box) box.remove();
+    if (!list || !list.length) return;
+    box = el("div", "reacts"); box.setAttribute("data-k", key);
+    list.forEach(function (r) { box.appendChild(el("span", null, r[0] + (r[1] > 1 ? " " + r[1] : ""))); });
+    $(".body", row).appendChild(box);
+  }
   function msgEl(m, now) {
-    var row = el("div", "msg");
+    var row = el("div", "msg"); row.setAttribute("data-id", m.id);
     row.appendChild(el("div", "av", m.short || m.from.slice(-4)));
     var body = el("div", "body");
     var meta = el("div", "meta");
@@ -115,9 +125,12 @@
     meta.appendChild(el("span", "ch", m.ch));
     var t = el("span", null, ago(m.rx, now)); t.setAttribute("data-ts", m.rx); meta.appendChild(t);
     if (m.hops != null && m.hops < 99) meta.appendChild(el("span", null, m.hops === 0 ? "direct" : m.hops + (m.hops === 1 ? " hop" : " hops")));
+    if (m.gw) meta.appendChild(el("span", null, "heard by " + m.gw + (m.gw === 1 ? " gateway" : " gateways")));
+    if (m.own) meta.appendChild(el("span", null, "sent from a gateway"));
     body.appendChild(meta);
     body.appendChild(el("div", "txt", m.text));
     row.appendChild(body);
+    setReacts(row, m.reacts);
     return row;
   }
   $$("[data-feed]").forEach(function (feed) {
@@ -141,6 +154,12 @@
           if (!list.length) feed.appendChild(el("div", "empty", "No messages yet on this channel in the last 30 days."));
         }
         var fresh = list.filter(function (m) { return m.id > newest; });
+        /* messages already shown: new reactions and gateway counts arrive after them */
+        if (!reset) list.forEach(function (m) {
+          if (m.id > newest) return;
+          var row = $('.msg[data-id="' + m.id + '"]', feed);
+          if (row) row.parentNode.replaceChild(msgEl(m, d.now), row);
+        });
         if (!reset && fresh.length) { var e = $(".empty", feed); if (e) e.remove(); }
         /* newest on top: the list comes newest first; new arrivals go in above, oldest of them first */
         if (reset) fresh.forEach(function (m) { feed.appendChild(msgEl(m, d.now)); });

@@ -52,6 +52,7 @@ footer p{margin:0;opacity:.55}
 .msg .body{min-width:0;flex:1}
 .meta{font-size:12px;opacity:.75;display:flex;gap:4px 8px;flex-wrap:wrap}.who{font-weight:500;opacity:1;overflow-wrap:anywhere}.ch{color:var(--green2)}
 .txt{overflow-wrap:anywhere;font-size:15px;line-height:1.4;white-space:pre-wrap}
+.reacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.reacts span{font-size:13px;line-height:20px;padding:0 8px;border-radius:10px;background:#ffffff14}
 .empty{padding:20px 0;opacity:.7;font-weight:300}
 
 /* numbers */

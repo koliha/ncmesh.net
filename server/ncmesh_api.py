@@ -51,6 +51,7 @@ create table if not exists messages(
   id integer primary key autoincrement, pkt integer, src integer, channel text, text text,
   rx integer, hops integer, gateways integer default 1, unique(src, pkt));
 create index if not exists messages_ch on messages(channel, id);
+create table if not exists msg_gw(src integer, pkt integer, gw integer, primary key(src, pkt, gw)) without rowid;
 create table if not exists hourly(hour integer primary key, packets integer default 0, texts integer default 0);
 create table if not exists heard(node integer, gw integer, last integer, n integer default 1, hops integer,
   snr real, rssi integer, primary key(node, gw)) without rowid;
@@ -65,6 +66,9 @@ create index if not exists traces_rx on traces(rx);
 # columns added after the first release; added to an existing database on start
 NODE_COLUMNS = (('region', 'text'), ('preset', 'text'), ('defch', 'integer'),
                 ('temp', 'real'), ('hum', 'real'), ('press', 'real'), ('env_time', 'integer'))
+# messages.gateways = distinct gateways that uploaded it, not counting the sender's own upload (own=1); reply = the
+# packet id it answers, emoji=1 when that's an app reaction (shown on the original, not as a message)
+MSG_COLUMNS = (('reply', 'integer'), ('emoji', 'integer'), ('own', 'integer'))
 # links.a was heard by links.b
 
 def db(shared=False):
@@ -88,6 +92,12 @@ class Collector:
         have = {r[1] for r in self.c.execute('pragma table_info(nodes)')}
         for col, typ in NODE_COLUMNS:
             if col not in have: self.c.execute('alter table nodes add column %s %s' % (col, typ))
+        have = {r[1] for r in self.c.execute('pragma table_info(messages)')}
+        if 'own' not in have:   # before 11-29 gateways counted every copy (the sender's own upload too): unknown now
+            with self.c: self.c.execute('update messages set gateways=null')
+        for col, typ in MSG_COLUMNS:
+            if col not in have: self.c.execute('alter table messages add column %s %s' % (col, typ))
+        self.c.execute('create index if not exists messages_reply on messages(reply) where reply is not null')
         self.errors = 0; self.lock = threading.Lock()
         self.last_packet = 0
 
@@ -183,10 +193,18 @@ class Collector:
                 if p.to == BROADCAST and se.channel_id in CHANNELS:
                     text = clean(data.payload.decode('utf-8', 'replace'), 500)
                     if text.strip():
-                        self.c.execute('insert into messages(pkt, src, channel, text, rx, hops) values(?,?,?,?,?,?) '
-                                       'on conflict(src, pkt) do update set gateways=gateways+1, '
-                                       'hops=min(coalesce(hops,99), coalesce(excluded.hops,99))',
-                                       (p.id, src, se.channel_id, text, now, hops))
+                        self.c.execute('insert or ignore into messages(pkt, src, channel, text, rx, gateways, reply, emoji) '
+                                       'values(?,?,?,?,?,0,?,?)', (p.id, src, se.channel_id, text, now,
+                                                                   data.reply_id or None, 1 if data.emoji else None))
+                        # each gateway once, the sender's own upload apart (it heard nothing: it sent it), and hops
+                        # only from the gateways that did hear it
+                        if trusted and gw == nid(src):
+                            self.c.execute('update messages set own=1 where src=? and pkt=?', (src, p.id))
+                        elif trusted and gw.startswith('!') and len(gw) == 9 and self.c.execute(
+                                'insert or ignore into msg_gw values(?,?,?)', (src, p.id, int(gw[1:], 16))).rowcount:
+                            self.c.execute('update messages set gateways=coalesce(gateways,0)+1, hops=case when ? is null '
+                                           'then hops else min(coalesce(hops,99), ?) end where src=? and pkt=?',
+                                           (hops, hops, src, p.id))
             elif port == P.NODEINFO_APP:
                 u = mesh_pb2.User.FromString(data.payload)
                 self.c.execute('update nodes set long_name=?, short_name=?, hw=coalesce(?, hw), role=? where id=?',
@@ -246,6 +264,7 @@ class Collector:
         now = int(time.time())
         with self.lock, self.c:
             self.c.execute('delete from messages where rx < ?', (now - MSG_DAYS * 86400,))
+            self.c.execute('delete from msg_gw where not exists(select 1 from messages m where m.src=msg_gw.src and m.pkt=msg_gw.pkt)')
             self.c.execute('delete from nodes where last_heard < ?', (now - NODE_DAYS * 86400,))
             self.c.execute('delete from hourly where hour < ?', (now - 8 * 86400,))
             old = now - DETAIL_DAYS * 86400
@@ -452,11 +471,19 @@ def api_messages(ch, before, limit):
     args, w = [], []
     if ch in CHANNELS: w.append('m.channel=?'); args.append(ch)
     if before: w.append('m.id<?'); args.append(before)
-    rows = q('select m.id, m.src, n.short_name, n.long_name, m.channel, m.text, m.rx, m.hops, m.gateways '
-             'from messages m left join nodes n on n.id=m.src ' + ('where ' + ' and '.join(w) if w else '') +
+    # an app reaction shows on the message it reacts to; one whose message we never got stays a message of its own
+    w.append('not (coalesce(m.emoji, 0)=1 and exists(select 1 from messages o where o.pkt=m.reply and o.channel=m.channel and o.id<>m.id))')
+    rows = q('select m.id, m.src, n.short_name, n.long_name, m.channel, m.text, m.rx, m.hops, m.gateways, m.own, m.pkt '
+             'from messages m left join nodes n on n.id=m.src where ' + ' and '.join(w) +
              ' order by m.id desc limit ?', args + [limit])
+    reacts = {}
+    if rows:
+        for pkt, ch, emo, n in q('select reply, channel, text, count(*) from messages where emoji=1 and reply in (%s) '
+                                 'group by reply, channel, text order by min(id)' % ','.join('?' * len(rows)), [r[10] for r in rows]):
+            reacts.setdefault((pkt, ch), []).append([emo.strip()[:16], n])
     return {'now': int(time.time()), 'messages': [
-        {'id': r[0], 'from': nid(r[1]), 'short': r[2], 'long': r[3], 'ch': r[4], 'text': r[5], 'rx': r[6], 'hops': r[7], 'gw': r[8]}
+        {'id': r[0], 'from': nid(r[1]), 'short': r[2], 'long': r[3], 'ch': r[4], 'text': r[5], 'rx': r[6], 'hops': r[7], 'gw': r[8],
+         'own': bool(r[9]), 'reacts': reacts.get((r[10], r[4]), [])}
         for r in rows]}
 
 def api_stats():
