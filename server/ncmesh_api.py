@@ -532,9 +532,9 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def finish(self):
         try: super().finish()
-        finally:
-            import visitors
-            visitors.close_db()
+        finally:   # the status page and the admin MQTT tab read the checker's database through mqtt_auth too
+            import mqtt_auth, visitors
+            visitors.close_db(); mqtt_auth.close_db()
     def do_POST(self):
         """Admin changes (the MQTT tab): only through nginx's password-protected /admin/api/, and only from the admin
         page itself (a plain form or fetch on another site can't post here)."""
