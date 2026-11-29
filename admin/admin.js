@@ -99,7 +99,7 @@
     function render() {
       var all = rows();
       if (sortK) all.sort(function (a, b) { var x = sortVal[sortK](a), y = sortVal[sortK](b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
-      else all.sort(function (a, b) { return (a.away - b.away) || (b.ts - a.ts); });
+      else all.sort(function (a, b) { return (isWeb(b) - isWeb(a)) || (a.away - b.away) || (b.ts - a.ts); });   // web visitors first, then MQTT-only
       var pages = Math.max(1, Math.ceil(all.length / PER)); vpage = Math.min(vpage, pages);
       var show = all.slice((vpage - 1) * PER, vpage * PER);
       var head = "<thead><tr>" + COLS.map(function (c) { return '<th data-k="' + c[0] + '"' + (sortK === c[0] ? ' class="sorted"' : "") + ">" + c[1] + (sortK === c[0] ? (sortDir > 0 ? " ▲" : " ▼") : "") + "</th>"; }).join("") + "</tr></thead>";
