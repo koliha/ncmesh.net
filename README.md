@@ -183,3 +183,8 @@ what to change for a different mesh or region.
 - North Carolina's outline: [us-atlas](https://github.com/topojson/us-atlas), from US Census boundaries.
 - Map library: [Leaflet](https://leafletjs.com).
 - MQTT auth plugin: [mosquitto-go-auth](https://github.com/iegomez/mosquitto-go-auth).
+
+## License
+
+The code is under the [MIT License](LICENSE). The page text in `src/` is the NC Mesh community's; if you fork the
+site, write your own.
