@@ -200,7 +200,9 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .heromap>a,.heromap picture{display:block;height:100%}
  .heromap img{position:static;width:100%;height:100%;object-fit:cover;object-position:88% 75%}
  .heromap .credit{right:10px;top:78px;bottom:auto;border-radius:4px;font-size:10px}
- .shade{display:block;bottom:auto;height:min(150vw,800px);background:linear-gradient(#081318e6 0%,#081318b8 30%,#08131866 60%,#081318d0 88%,#081318 100%)}
+ /* darkest where the paragraph and buttons sit, so the dots behind them don't fight the text */
+ .shade{display:block;bottom:auto;height:min(150vw,800px);background:linear-gradient(#081318e6 0%,#081318c0 30%,#081318b8 45%,#081318b8 75%,#081318e0 90%,#081318 100%)}
+ .pitch p,.pitch .easy{text-shadow:0 0 3px #081318,0 1px 12px #081318}
  .home .hero{background:none}
  .home .air{position:relative;top:auto;right:auto;bottom:auto;order:3;width:auto;height:430px;margin:14px 16px 0;z-index:450}
  .home .nums{margin-top:14px}

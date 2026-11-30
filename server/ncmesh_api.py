@@ -17,7 +17,7 @@ and answers JSON at /api/... on 127.0.0.1 for nginx.
 Everything stored came over the air in the open. Message text is stored as
 text and must only ever be rendered as text.
 """
-import collections, io, json, math, os, re, sqlite3, struct, subprocess, threading, time, urllib.request
+import collections, io, json, math, os, re, sqlite3, struct, subprocess, sys, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -391,6 +391,7 @@ FRAMES = {   # tile zoom (512 px tiles), west, east, centre latitude, width/heig
 NC_BOX = (-84.32, -75.46, 36.59, 33.84)   # west, east, north, south (for site.css's HERO_* numbers)
 DOT = {'router': ('#ffb547', 5.5), 'gateway': ('#5cc8ff', 4.5), 'node': ('#8ff06d', 4.5)}
 _base = {}
+_missing = set()   # frames drawn with a tile missing
 
 def merc(lat, lon, z):   # pixels in the world at tile zoom z (512 px tiles)
     n = 512 * 2 ** z
@@ -404,6 +405,8 @@ def tile_image(z, y, x):
         try:
             req = urllib.request.Request('http://127.0.0.1/tiles/dark/%d/%d/%d.png' % (z, y, x), headers={'Host': 'ncmesh.net'})
             urllib.request.urlopen(req, timeout=20).read()
+        except urllib.error.HTTPError as e:
+            return False if e.code == 404 else None   # 404: outside the box nginx serves, never coming
         except Exception:
             return None
     try: return Image.open(path).convert('RGB')
@@ -423,13 +426,14 @@ def basemap(frame):
         for tx in range(x0 // 512, (x0 + w) // 512 + 1):
             t = tile_image(z, ty, tx)
             if t is None: missing += 1
-            else: img.paste(t, (tx * 512 - x0, ty * 512 - y0))
+            elif t is not False: img.paste(t, (tx * 512 - x0, ty * 512 - y0))
     over = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(over)
     for ring in json.load(open(OUTLINE)):
         pts = [merc(lat, lon, z) for lon, lat in ring]
         d.line([(px - x0, py - y0) for px, py in pts], fill=(111, 220, 75, 110), width=max(1, round(F['dot'] * 1.5)))
     img = Image.alpha_composite(img.convert('RGBA'), over)
     frame_info = (img, x0, y0, z)
+    if missing: _missing.add(frame); print("%s: %d tiles missing" % (frame, missing), flush=True)
     _base[frame] = (time.time() + (600 if missing else 86400), frame_info)
     return frame_info
 
@@ -440,23 +444,71 @@ def map_picture(frame):
     dots = {'node': [], 'gateway': [], 'router': []}
     for lat, lon, role, gw in q('select lat, lon, role, gateway_time from nodes where last_heard>=? and lat is not null', (now - 86400,)):
         k = 'router' if role in ROUTERS else 'gateway' if gw and now - gw < 86400 else 'node'
-        px, py = merc(lat, lon, z); dots[k].append(((px - x0) * S, (py - y0) * S))
+        px, py = merc(lat, lon, z); dots[k].append((px - x0, py - y0))
     F = FRAMES[frame]; scale = F['dot']
-    glow = Image.new('RGBA', (w * S, h * S)); g = ImageDraw.Draw(glow)
-    layer = Image.new('RGBA', (w * S, h * S)); d = ImageDraw.Draw(layer)
-    for k in ('node', 'gateway', 'router'):   # routers drawn last, on top
-        col, r = DOT[k]; r *= S * scale
-        for x, y in dots[k]:
-            g.ellipse((x - r * 2.4, y - r * 2.4, x + r * 2.4, y + r * 2.4), fill=col + '55')
-            d.ellipse((x - r, y - r, x + r, y + r), fill=col, outline='#081318', width=S)
-    glow = glow.filter(ImageFilter.GaussianBlur(4 * S))
-    top = Image.alpha_composite(glow, layer).resize((w, h), Image.LANCZOS)
-    out = Image.alpha_composite(base, top).convert('RGB')
+    glow = Image.new('RGBA', (w, h)); g = ImageDraw.Draw(glow)   # (the glow is blurred anyway: full size is enough)
+    for k in ('node', 'gateway', 'router'):
+        col, r = DOT[k]; r *= scale * 2.4
+        for x, y in dots[k]: g.ellipse((x - r, y - r, x + r, y + r), fill=col + '55')
+    out = Image.alpha_composite(base, glow.filter(ImageFilter.GaussianBlur(4))); del glow, g
+    pts = [p for k in dots for p in dots[k]]
+    if pts:   # the dots at twice the size over just the box they're in, then scaled down and laid on
+        m = 8 * scale
+        bx0 = max(0, int(min(x for x, _ in pts) - m)); by0 = max(0, int(min(y for _, y in pts) - m))
+        bx1 = min(w, int(max(x for x, _ in pts) + m) + 1); by1 = min(h, int(max(y for _, y in pts) + m) + 1)
+        layer = Image.new('RGBA', ((bx1 - bx0) * S, (by1 - by0) * S)); d = ImageDraw.Draw(layer)
+        for k in ('node', 'gateway', 'router'):   # routers drawn last, on top
+            col, r = DOT[k]; r *= S * scale
+            for x, y in dots[k]:
+                x = (x - bx0) * S; y = (y - by0) * S
+                d.ellipse((x - r, y - r, x + r, y + r), fill=col, outline='#081318', width=S)
+        layer = layer.resize((bx1 - bx0, by1 - by0), Image.LANCZOS); del d
+        out.alpha_composite(layer, (bx0, by0)); del layer
+    out = out.convert('RGB')
     if F.get('size'): out = out.resize(F['size'], Image.LANCZOS)
     buf = io.BytesIO()
     if F['fmt'] == 'JPEG': out.save(buf, 'JPEG', quality=84, optimize=True, progressive=True)
     else: out.save(buf, 'WEBP', quality=78, method=5)
     return buf.getvalue()
+
+# The pictures are drawn every 6 hours in a child process and kept on disk; requests only read the files. (Drawing the
+# hero takes a few hundred MB for a few seconds; in a child that memory goes back when it exits.)
+PICS = os.path.join(os.path.dirname(DB), 'pics')
+PIC_FILES = {'hero': 'hero.webp', 'phone': 'phone.webp', 'og': 'og.jpg'}
+PIC_EVERY = 6 * 3600
+
+def render_pictures():
+    """--pictures: draw every picture into PICS. Exit status 3 when a tile was missing (tried again in 10 minutes)."""
+    os.makedirs(PICS, exist_ok=True)
+    for frame, name in PIC_FILES.items():
+        body = map_picture(frame)
+        tmp = os.path.join(PICS, name + '.tmp')
+        with open(tmp, 'wb') as f: f.write(body)
+        os.replace(tmp, os.path.join(PICS, name))
+        _base.clear()
+    return 3 if _missing else 0
+
+def picture_loop():
+    while True:
+        try: age = time.time() - min(os.path.getmtime(os.path.join(PICS, n)) for n in PIC_FILES.values())
+        except OSError: age = PIC_EVERY
+        wait = PIC_EVERY - age
+        if wait <= 0:
+            try:
+                r = subprocess.run([sys.executable, os.path.abspath(__file__), '--pictures'], capture_output=True, text=True, timeout=600)
+                if r.returncode not in (0, 3): print('pictures failed (%d): %s' % (r.returncode, r.stderr[-500:]), flush=True)
+                wait = 600 if r.returncode else PIC_EVERY
+            except Exception as e:
+                print('pictures failed: %r' % e, flush=True); wait = 600
+        time.sleep(max(60, wait))
+
+def picture(frame):
+    """The stored picture, or None before the first drawing."""
+    def read():
+        try:
+            with open(os.path.join(PICS, PIC_FILES[frame]), 'rb') as f: return f.read()
+        except OSError: return b''
+    return cached('pic' + frame, 60, read, raw=True) or None
 
 def hero_geometry():
     """Where NC sits in the hero picture, as fractions (site.css's HERO_* numbers come from this)."""
@@ -655,12 +707,12 @@ class H(BaseHTTPRequestHandler):
                 body = cached('d%d' % n, 30, lambda: api_node(n))
                 if body == b'null': return self.send(b'{"error":"not found"}', 404, 30)
                 return self.send(body, ttl=30)
-            if u.path == '/api/map.webp':
-                frame = g('f', 'hero')
-                if frame not in FRAMES or FRAMES[frame]['fmt'] != 'WEBP': raise ValueError
-                return self.send(cached('pic' + frame, 300, lambda: map_picture(frame), raw=True), ttl=300, ctype='image/webp')
-            if u.path == '/api/og.jpg':   # the link preview (nginx serves it as /og.jpg)
-                return self.send(cached('picog', 1800, lambda: map_picture('og'), raw=True), ttl=1800, ctype='image/jpeg')
+            if u.path in ('/api/map.webp', '/api/og.jpg'):   # (nginx serves the link preview as /og.jpg)
+                frame = 'og' if u.path == '/api/og.jpg' else g('f', 'hero')
+                if frame not in PIC_FILES or (frame == 'og') != (u.path == '/api/og.jpg'): raise ValueError
+                body = picture(frame)
+                if not body: return self.send(b'{"error":"not drawn yet"}', 503, 0)
+                return self.send(body, ttl=3600, ctype='image/jpeg' if frame == 'og' else 'image/webp')
             if u.path == '/api/stats': return self.send(cached('s', 15, api_stats))
             if u.path == '/api/status': return self.send(cached('st', 60, api_status), ttl=60)
         except ValueError:
@@ -675,9 +727,11 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 64   # (the default 5 is easily overrun by a burst)
 
 if __name__ == '__main__':
+    if '--pictures' in sys.argv: sys.exit(render_pictures())
     import admin, visitors
     col = COLLECTOR = Collector()
     threading.Thread(target=col.run, daemon=True).start()
     visitors.start()
+    threading.Thread(target=picture_loop, daemon=True).start()
     admin.start_checks(broker_status, lambda: col.last_packet or q('select max(last_heard) from nodes')[0][0])
     Server(LISTEN, H).serve_forever()
