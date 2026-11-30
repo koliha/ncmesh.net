@@ -83,7 +83,7 @@ section.w{max-width:1180px;margin:auto;padding:72px 20px 0}
 .heromap{position:absolute;inset:0;overflow:hidden}
 .heromap img{position:absolute;display:block;max-width:none;width:calc(var(--ncw) / .2606);height:auto;
   left:calc(var(--ncx) - var(--ncw) / .2606 * .4612);top:calc(var(--ncy) - var(--ncw) / .2606 / 1.7 * .3413)}
-.heromap .credit{position:absolute;z-index:455;right:16px;bottom:96px;padding:1px 7px;border-radius:4px}
+.home .hero>.credit{position:absolute;z-index:455;right:16px;bottom:96px;padding:1px 7px;border-radius:4px}
 .shade{position:absolute;inset:0;z-index:401;pointer-events:none;background:linear-gradient(90deg,#081318f0 0%,#081318d9 25%,#08131899 40%,#08131826 52%,#0813180d 100%),linear-gradient(#0b1d2ccc 0%,#0000 14%,#0000 70%,#081318 100%)}
 .pitch{position:absolute;z-index:450;left:40px;top:50%;transform:translateY(-46%);max-width:560px;pointer-events:none}.pitch *{pointer-events:auto}
 .pitch h1{font-size:clamp(54px,7.4vw,118px);line-height:.88}.pitch p{font-size:21px;font-weight:300;max-width:520px;margin:0 0 22px}
@@ -199,7 +199,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#ffffff14;bord
  .heromap{position:absolute;top:0;left:0;right:0;bottom:auto;height:min(150vw,800px);order:0}
  .heromap>a,.heromap picture{display:block;height:100%}
  .heromap img{position:static;width:100%;height:100%;object-fit:cover;object-position:88% 75%}
- .heromap .credit{right:10px;top:78px;bottom:auto;border-radius:4px;font-size:10px}
+ .home .hero>.credit{position:relative;order:2;align-self:flex-end;right:auto;bottom:auto;margin:12px 16px 0;font-size:10px}   /* under the pitch, still over the picture */
  /* darkest where the paragraph and buttons sit, so the dots behind them don't fight the text */
  .shade{display:block;bottom:auto;height:min(150vw,800px);background:linear-gradient(#081318e6 0%,#081318c0 30%,#081318b8 45%,#081318b8 75%,#081318e0 90%,#081318 100%)}
  .pitch p,.pitch .easy{text-shadow:0 0 3px #081318,0 1px 12px #081318}
