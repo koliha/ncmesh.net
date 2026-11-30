@@ -1,4 +1,4 @@
-# NC Mesh (11-28): the mosquitto-go-auth plugin (asks the ncmesh-mqtt-auth checker on 127.0.0.1:8089)
+# NC Mesh: the mosquitto-go-auth plugin (asks the ncmesh-mqtt-auth checker on 127.0.0.1:8089)
 /usr/lib/mosquitto-go-auth/go-auth.so mr,
 /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
 @{PROC}/@{pid}/mountinfo r,

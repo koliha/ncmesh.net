@@ -99,7 +99,7 @@ def report(now=None):
             seen = ''
             if g in ('root', 'region') and x['topics']: seen = ' · used ' + ', '.join(code(t + '/…') for t in sorted(x['topics']))
             if g == 'login' and x['users']: seen = ' · username ' + ', '.join(code(u) for u in sorted(x['users']))
-            if who.startswith('!') or name: where = ''   # rob: the address only when there's nothing else to tell them by
+            if who.startswith('!') or name: where = ''   # the address only when there's nothing else to tell them by
             lines.append('• %s%s%s · refused %d×%s' % (who if who.startswith('!') else code(who), ' ' + name if name else '', ' · ' + where if where else '', x['n'], seen))
     return '\n'.join(lines)
 

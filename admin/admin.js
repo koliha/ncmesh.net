@@ -1,5 +1,6 @@
-/* NC Mesh admin: Online (who's on the site, page time) and System (web01, processes, broker, tiles, outside services),
-   after radiogreensboro.com's admin page. Everything from visitors (owners, names, user agents) goes through esc(). */
+/* NC Mesh admin page: Online (who's on the site and the broker, page time), MQTT (bans, blocks, allowlist, refusals) and
+   System (the machine, processes, broker, tiles, outside services). Everything from visitors and radios (owners, names,
+   user agents, client ids) goes through esc(). */
 (function () {
   "use strict";
   var API = "api/";
@@ -319,9 +320,9 @@
         }).join("") + "</tbody></table>";
       var panel = function (title, body, note) { return '<div class="pnl g"><h3>' + title + (note ? ' <span class="muted">' + note + "</span>" : "") + "</h3>" + body + "</div>"; };
       $("#sy-body").innerHTML =
-        '<section class="sec"><h2><i>🖥️</i>Machine <span class="muted" style="font-size:13px">web01 · load ' + sy.load[0].toFixed(2) + " on " + sy.cpus + " CPUs</span></h2>" +
+        '<section class="sec"><h2><i>🖥️</i>Machine <span class="muted" style="font-size:13px">' + esc(sy.host) + ' · load ' + sy.load[0].toFixed(2) + " on " + sy.cpus + " CPUs</span></h2>" +
         '<div class="grid v3">' +
-          panel("web01", kv([
+          panel(esc(sy.host), kv([
             ["load", '<span class="' + (sy.load[0] > sy.cpus * 0.9 ? "bad" : "") + '">' + sy.load.map(function (x) { return x.toFixed(2); }).join(" · ") + "</span> (" + sy.cpus + " CPUs)"],
             ["memory", mb(sy.mem_total_mb - sy.mem_avail_mb) + " of " + mb(sy.mem_total_mb)],
             ["disk", '<span class="' + (sy.disk_used_pct > 90 ? "bad" : sy.disk_used_pct > 80 ? "warn" : "") + '">' + sy.disk_used_pct + "% used</span> · " + sy.disk_free_gb + " GB free"],

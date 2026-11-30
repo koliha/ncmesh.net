@@ -1,4 +1,4 @@
-/* NC Mesh admin: the site's look (site.css) with radiogreensboro.com's admin layout */
+/* NC Mesh admin page: the site's look (site.css) plus tables, panels and status chips */
 :root{--ok:#8ff06d;--warn:#ffd25c;--bad:#ff7b6b;--muted:#8794a3}
 body.admin{min-height:100vh}
 .admin header.bar{gap:18px}

@@ -7,8 +7,8 @@
   2. Firewalls an address that keeps breaking the rules (STRIKES refusals that count, in WINDOW): a block for
      AUTO_HOURS, set from the admin page's rules too. Blocks live in nftables (table inet ncmesh_mqtt, sets with
      timeouts, so they expire by themselves) and in mqtt_auth.db (re-applied after a reboot).
-  3. Posts each ban, unban, block, unblock and allowlist change to Discord's #mqtt-bans (rob 11-28: "Any bans
-     should be posted to mqtt-bans with info/reason (including IP)"), with the address's owner and location."""
+  3. Posts each ban, unban, block, unblock and allowlist change to Discord's #mqtt-bans with the reason, the address,
+     and the address's owner and location, so moderators can see what happened and why."""
 import ipaddress, json, os, re, stat, subprocess, sys, time, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +18,9 @@ LOG = '/var/log/mosquitto/mosquitto.log'
 TOKEN_FILE = '/etc/ncmesh/discord.env'
 CHANNEL = os.environ.get('NCMESH_BANS_CHANNEL', '1426644557919158363')   # #mqtt-bans
 NC_DB = '/var/lib/ncmesh/ncmesh.db'
-STRIKES, WINDOW, AUTO_HOURS = 10, 1800, 24   # rob 11-28: 10 bad logins in 30 minutes (15 missed clients retrying every 2 min) -> blocked a day
+# 10 refusals in 30 minutes blocks an address for a day. A radio with a wrong password retries about every 2 minutes
+# (15 in 30 minutes), so a misconfigured radio is blocked too until its owner fixes it.
+STRIKES, WINDOW, AUTO_HOURS = 10, 1800, 24
 TABLE = 'ncmesh_mqtt'
 CONNECT = re.compile(r'^(\d+): New client connected from \[?([0-9a-fA-F.:]+?)\]?:(\d+) as (\S+) \(')
 NEWCONN = re.compile(r'^(\d+): New connection from \[?([0-9a-fA-F.:]+?)\]?:(\d+) on port')
@@ -48,9 +50,18 @@ def ensure_table():
 def set_of(ip):
     return 'block6' if ipaddress.ip_address(ip).version == 6 else 'block4'
 
+def addr(ip):
+    """The address in canonical form, or None. Values from the shared database are checked before this root process
+    puts them into an nft command or a whois call: the database is writable by the service account."""
+    try: return str(ipaddress.ip_address((ip or '').strip()))
+    except ValueError: return None
+
 def apply_blocks():
     t = time.time()
     for b in A.db().execute('select * from blocks where applied=0').fetchall():
+        if addr(b['ip']) != b['ip']:
+            print('guard: skipping malformed address %r' % b['ip'], flush=True)
+            A.db().execute('update blocks set applied=1 where ip=?', (b['ip'],)); continue
         try:
             if b['active'] and (b['expires_ts'] or 0) > t:
                 left = max(60, int(b['expires_ts'] - t))
@@ -149,12 +160,18 @@ def strikes():
 # ---------------------------------------------------------------- Discord
 
 def token():
-    for line in open(TOKEN_FILE):
-        if line.startswith('DISCORD_TOKEN='): return line.split('=', 1)[1].strip().strip('"')
+    """The bot token, or None when there's no Discord set up (events are then marked done without posting)."""
+    try:
+        for line in open(TOKEN_FILE):
+            if line.startswith('DISCORD_TOKEN='): return line.split('=', 1)[1].strip().strip('"') or None
+    except OSError:
+        return None
 
 def who(ip):
     """'Owner, City, ST' for an address (whois and GeoIP, as the admin page shows them)."""
     out = []
+    ip = addr(ip)
+    if not ip: return ''
     try:
         w = subprocess.run(['whois', ip], capture_output=True, text=True, timeout=20).stdout
         names = re.findall(r'^(?:network:)?(?:org-?name|custname|organi[sz]ation|owner|descr)\s*:\s*(.+)$', w, re.I | re.M)
@@ -241,7 +258,7 @@ def post_events():
             try: d['kicked'] = kick(d['node'])
             except Exception as e: print('guard: kick %s: %r' % (d['node'], e), flush=True); d['kicked'] = 0
             A.db().execute('update events set data=? where id=?', (json.dumps(d), r['id']))
-        msg = text(r['kind'], d)
+        msg = text(r['kind'], d) if tok else None
         if msg:
             body = json.dumps({'content': msg[:1900], 'allowed_mentions': {'parse': []}}).encode()
             req = urllib.request.Request('https://discord.com/api/v10/channels/%s/messages' % CHANNEL, data=body, method='POST',

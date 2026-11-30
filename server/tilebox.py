@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Map tiles for NC Mesh, the same way radiogreensboro.com does them.
+"""Map tiles for NC Mesh.
 
 The browser asks /tiles/dark/z/y/x.png. nginx serves a stored tile from /var/tiles-ncmesh, or fetches it once from
-Esri's current dark-gray basemap (512 px tiles; the key is rob's ArcGIS key in /etc/nginx/snippets/arcgis_key.conf,
-root-only, shared with RG by rob's OK on 11-28) and stores it for good, so Esri's allowance counts unique tiles, not
+Esri's current dark-gray basemap (512 px tiles; an ArcGIS key in /etc/nginx/snippets/arcgis_key.conf, root-only,
+which sets $arcgis_key) and stores it for good, so Esri's allowance counts unique tiles, not
 visitors, and the map keeps working if the key lapses. Only tiles over North Carolina (the BOX below, which is also
 the map's maxBounds in site.js) at tile zooms ZMIN..ZMAX may be fetched.
 

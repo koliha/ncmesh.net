@@ -93,11 +93,12 @@ class Collector:
         for col, typ in NODE_COLUMNS:
             if col not in have: self.c.execute('alter table nodes add column %s %s' % (col, typ))
         have = {r[1] for r in self.c.execute('pragma table_info(messages)')}
-        if 'own' not in have:   # before 11-29 gateways counted every copy (the sender's own upload too): unknown now
+        if 'own' not in have:   # older databases counted the sender's own upload as a gateway: those counts are unknown now
             with self.c: self.c.execute('update messages set gateways=null')
         for col, typ in MSG_COLUMNS:
             if col not in have: self.c.execute('alter table messages add column %s %s' % (col, typ))
         self.c.execute('create index if not exists messages_reply on messages(reply) where reply is not null')
+        self.c.execute('create index if not exists messages_pkt on messages(pkt)')
         self.errors = 0; self.lock = threading.Lock()
         self.last_packet = 0
 

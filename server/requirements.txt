@@ -1,0 +1,7 @@
+# Python packages for the server pieces (installed into /opt/ncmesh-venv on the live server).
+# The versions are the ones running live; newer ones should work.
+cryptography>=50        # AES-CTR decryption of default-key packets
+maxminddb>=3.3          # visitor and MQTT client locations from the DB-IP Lite database
+meshtastic>=2.7         # protobuf definitions only (mesh_pb2, mqtt_pb2, ...)
+paho-mqtt>=2.2          # MQTT client (data service, On Air)
+pillow>=13              # the home page map pictures

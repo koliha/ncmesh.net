@@ -1,5 +1,4 @@
-"""Who's on ncmesh.net, for the admin page's Online tab: a port of radiogreensboro.com's app/visitors.py without its
-streams, GPS and government-visitor parts.
+"""Who's on ncmesh.net, for the admin page's Online tab.
 
 Each open page polls /api/seen every 30 seconds with a random browser id, the page it's on and whether its tab is in
 the background. A row in page_visits is one stretch of one browser on one page (address, id, user agent, start, end),
@@ -139,6 +138,9 @@ def flush():
         c.execute('rollback'); raise
 
 def prune():
+    old = time.time() - LOOKUP_KEEP
+    for cache in (_rdns, _whois):
+        for ip in [ip for ip, v in list(cache.items()) if v[1] < old]: cache.pop(ip, None)
     c = db()
     c.execute('delete from page_visits where end_ts < ?', (time.time() - PAGE_DAYS * 86400,))
     c.execute('delete from mqtt_sessions where end_ts < ?', (time.time() - PAGE_DAYS * 86400,))
@@ -204,7 +206,7 @@ def mqtt_sample():
     for ip in {x['ip'] for x in now}: rdns(ip); whois(ip)
 
 def node_names(ids):
-    """{'!a20a1010': ['BTLG', 'Battleground [ncmesh.net]']} for the node ids we know."""
+    """{'!a20a1010': ['ABCD', 'Some Radio']}: short and long names for the node ids we know."""
     ids = [i for i in set(ids) if i]
     if not ids: return {}
     nums = [int(i[1:], 16) for i in ids]
@@ -287,7 +289,7 @@ def page_report(hours=24, ip=None):
 
 @functools.lru_cache(maxsize=8192)
 def device_of(ua):
-    """'phone', 'tablet', 'pc' or 'other' from a user agent (radiogreensboro.com's rule)."""
+    """'phone', 'tablet', 'pc' or 'other' from a user agent."""
     u = ua or ''
     if not u: return 'other'
     if re.search(r'\biPad\b|\bTablet\b|\bKindle\b|\bSilk/|\bPlayBook\b', u) or (re.search(r'\bAndroid\b', u) and not re.search(r'\bMobile\b', u)):

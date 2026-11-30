@@ -180,7 +180,7 @@
         if (reset) lastRx = 0;
         if (list.length) lastRx = Math.max(lastRx, list[0].rx);
         liveLabel(d.now);
-        if (more) more.hidden = list.length < limit && reset;
+        if (more && reset) more.hidden = list.length < limit;
         $$("[data-ts]", feed).forEach(function (t) { t.textContent = ago(+t.getAttribute("data-ts"), d.now); });
       }).catch(function () {
         if (reset) { feed.textContent = ""; feed.appendChild(el("div", "empty", "Messages are not available right now.")); }
@@ -313,7 +313,7 @@
 
   /* map credits (the map page and the home page picture). Esri's rules: "Powered by Esri" on the map and every data
      source named, which may fold behind a toggle on small screens; OpenStreetMap's credit always shows. The sources
-     are the tile service's own copyrightText (read 11-28; it can change). */
+     are the tile service's own copyrightText (check it now and then: it can change). */
   var MAP_ATTR = '<span class="attr-short">Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> | <a href="#" class="attr-more">Sources&hellip;</a></span><span class="attr-full">Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Sources: Esri, TomTom, Garmin, FAO, NOAA, USGS, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, and the GIS User Community</span>';
   document.addEventListener("click", function (ev) {
     var more = ev.target.closest && ev.target.closest(".attr-more");
@@ -338,7 +338,7 @@
     var moved = false;   // the visitor has touched the map: no more fitting it for them
     ["touchstart", "wheel", "mousedown"].forEach(function (ev) { box.addEventListener(ev, function () { moved = true; }, { passive: true }); });
     /* Esri's current dark-gray basemap through our own server: each tile is fetched from Esri once and kept on disk
-       (nginx /tiles/dark/, server/tilebox.py), like radiogreensboro.com */
+       (nginx /tiles/dark/, server/tilebox.py) */
     L.tileLayer(BASE + "tiles/dark/{z}/{y}/{x}.png", {
       tileSize: 512, zoomOffset: -1, minZoom: 5, maxZoom: 15, maxNativeZoom: 15, attribution: MAP_ATTR,
       bounds: [[31.5, -87.5], [39.5, -72.5]]   // the widest box our server fetches (tilebox.py WIDE)

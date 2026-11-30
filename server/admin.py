@@ -1,7 +1,7 @@
-"""The admin page's System tab: web01, its processes, the database, the MQTT broker, the tile store, and the outside
-services the site uses, the same way radiogreensboro.com's System page shows them. nginx guards /admin/ with a
-password (server/nginx-ncmesh.conf); this module only answers what the service is asked on 127.0.0.1."""
-import json, os, shutil, subprocess, threading, time, urllib.error, urllib.request
+"""The admin page's System tab: the machine, the site's processes, the database, the MQTT broker, the tile store, and
+the outside services the site uses. nginx guards /admin/ with a password (server/nginx-ncmesh.conf); this module only
+answers what the service is asked on 127.0.0.1."""
+import json, os, shutil, socket, subprocess, threading, time, urllib.error, urllib.request
 
 STARTED = time.time()
 DB = os.environ.get('NCMESH_DB', '/var/lib/ncmesh/ncmesh.db')
@@ -9,8 +9,10 @@ LIVE = '/var/www/ncmesh'                      # the live checkout (pulled from G
 TILES = '/var/tiles-ncmesh/tiles/dark'
 TILE_LOG = '/var/log/ncmesh/tiles-esri.log'
 UNITS = (('nginx', 'web server'), ('ncmesh-api', 'site data service'), ('mosquitto', 'MQTT broker'),
-         ('ncmesh-mqtt-auth', 'MQTT checker'), ('ncmesh-mqtt-guard', 'MQTT guard (firewall, Discord)'))
-INVITE = 'AUjz5RGGVu'                         # the Discord invite the site links
+         ('ncmesh-mqtt-auth', 'MQTT checker'), ('ncmesh-mqtt-guard', 'MQTT guard (firewall, Discord)'),
+         ('ncmesh-onair', 'On Air (Discord relay)'))
+INVITE = 'AUjz5RGGVu'                         # the Discord invite the site links (build.py DISCORD)
+REPO = os.environ.get('NCMESH_REPO', 'koliha/ncmesh.net')   # GitHub repo the live checkout pulls from
 _cpu_last, _cache = {}, {}
 _health = {'checks': {}, 'ts': 0}
 
@@ -71,7 +73,7 @@ def system():
     disk = shutil.disk_usage('/')
     try: up = float(open('/proc/uptime').read().split()[0])
     except OSError: up = None
-    return {'load': os.getloadavg(), 'cpus': os.cpu_count(), 'mem_total_mb': mem.get('MemTotal'), 'mem_avail_mb': mem.get('MemAvailable'),
+    return {'host': socket.gethostname(), 'load': os.getloadavg(), 'cpus': os.cpu_count(), 'mem_total_mb': mem.get('MemTotal'), 'mem_avail_mb': mem.get('MemAvailable'),
             'disk_free_gb': round(disk.free / 1e9, 1), 'disk_used_pct': round(100 * disk.used / disk.total),
             'boot_uptime_sec': up, 'service_uptime_sec': round(time.time() - STARTED)}
 
@@ -143,7 +145,7 @@ def _checks(broker, last_packet):
         when, st = ts['last']
         return st in ('200', '404', '429'), 'last fetch %s answered %s; %s this month' % (when[:16].replace('T', ' '), st, format(ts['fetched'], ','))
     def github():
-        st, _, body = get('https://api.github.com/repos/koliha/ncmesh.net/commits/main', headers={'Accept': 'application/vnd.github+json'})
+        st, _, body = get('https://api.github.com/repos/%s/commits/main' % REPO, headers={'Accept': 'application/vnd.github+json'})
         sha = json.loads(body)['sha']; mine = live_commit()
         return True, ('live site is on GitHub main (%s)' % sha[:7]) if mine == sha else 'GitHub main is %s, the live site %s (pulled every 8 h)' % (sha[:7], (mine or '?')[:7])
     def discord():

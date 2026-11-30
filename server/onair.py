@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """On Air: every message sent to everyone on LongFast, LongTurbo and NCMesh, posted to the matching Discord channel
-under the On Air category (rob 11-29). One card per message: name · short name, the text, and a footer with the radio id,
+under the On Air category. One card per message: name · short name, the text, and a footer with the radio id,
 hops, the gateways that heard it, and how far the farthest one is.
 
 It waits a few seconds after the first copy so the other gateways' copies arrive, and edits the card for a few minutes
 if more come in. Reactions sent from the app are listed on a second line under the original card's footer, with counts
-(rob: not Discord reactions, which the bot can only add once each); a reply becomes a Discord reply. Banned radios are
+(not Discord reactions: a bot can add each emoji only once, so counts would be lost); a reply becomes a Discord reply. Banned radios are
 never posted.
 
   onair.py                    run (unit ncmesh-onair, user ncmesh; the Discord token comes in as a systemd credential)
   onair.py --backfill HOURS   post the site's stored messages from the last HOURS first (they have no gateway list)
-  onair.py --reactions        bring every card's reactions up to date from the site's database (once, after 11-29)
 """
-import json, math, os, re, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import json, math, os, re, sqlite3, sys, threading, time, urllib.error, urllib.request
 import paho.mqtt.client as mqtt
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from meshtastic.protobuf import mesh_pb2, mqtt_pb2, portnums_pb2
@@ -212,55 +211,35 @@ class Relay:
                 nc.close()
 
 def backfill(hours):
-    """Post the site's stored messages from the last few hours (no per-message gateways were kept for those)."""
+    """Post the site's stored messages from the last few hours (no per-message gateways were kept for those).
+    Reactions go under their message's card and replies are posted as Discord replies, as they are live."""
     c = db(); nc = ro(NC_DB); n = 0
-    rows = nc.execute('select src, pkt, channel, text, rx, hops from messages where rx>? order by rx', (time.time() - hours * 3600,)).fetchall()
+    rows = nc.execute('select src, pkt, channel, text, rx, hops, reply, emoji from messages where rx>? order by rx',
+                      (time.time() - hours * 3600,)).fetchall()
     banned = {r[0] for r in ro(AUTH_DB).execute('select node from bans')}
-    for src, pkt, ch, text, rx, hops in rows:
+    for src, pkt, ch, text, rx, hops, reply, emoji in rows:
         if ch not in CHANNELS or nid(src) in banned: continue
         if c.execute('select 1 from posts where src=? and pkt=?', (src, pkt)).fetchone(): continue
+        orig = c.execute('select discord from posts where pkt=? and channel=?', (reply, ch)).fetchone() if reply else None
+        if emoji and reply:
+            if orig and orig[0]:
+                c.execute('insert or ignore into reacts values(?,?,?,?,?)', (ch, reply, src, pkt, text.strip()[:16]))
+                show_reacts(c, ch, reply, orig[0]); time.sleep(1.2)
+            c.execute('insert or ignore into posts values(?,?,?,?,?)', (src, pkt, ch, None, time.time()))
+            continue
         gw = nc.execute('select gateway_time from nodes where id=?', (src,)).fetchone()
         own = bool(gw and gw[0] and gw[0] > rx - 86400)   # a gateway's own upload says 0 hops: not worth showing
         m = {'src': src, 'text': text, 'first': rx, 'copies': {}, 'hops': None if own else hops, 'self_up': own, 'backfill': True}
-        r = discord('POST', '/channels/%s/messages' % CHANNELS[ch], {'embeds': [card(m, nc)], 'allowed_mentions': {'parse': []}})
+        body = {'embeds': [card(m, nc)], 'allowed_mentions': {'parse': []}}
+        if orig and orig[0]: body['message_reference'] = {'message_id': orig[0], 'fail_if_not_exists': False}
+        r = discord('POST', '/channels/%s/messages' % CHANNELS[ch], body)
         c.execute('insert or ignore into posts values(?,?,?,?,?)', (src, pkt, ch, r['id'], time.time()))
         n += 1; time.sleep(1.2)
     print('onair: backfilled %d messages from the last %g hours' % (n, hours), flush=True)
 
-def fix_reactions():
-    """Once: take the bot's Discord reactions off every card and list the site's recorded reactions under the footers."""
-    c = db(); nc = ro(NC_DB)
-    for src, pkt, ch, emo, orig in nc.execute('select src, pkt, channel, text, reply from messages where emoji=1 and reply is not null'):
-        if ch in CHANNELS: c.execute('insert or ignore into reacts values(?,?,?,?,?)', (ch, orig, src, pkt, emo.strip()[:16]))
-    for ch, orig, did in c.execute('select distinct r.channel, r.orig, p.discord from reacts r join posts p on p.pkt=r.orig and '
-                                   'p.channel=r.channel where p.discord is not null').fetchall():
-        for r in discord('GET', '/channels/%s/messages/%s' % (CHANNELS[ch], did)).get('reactions', []):
-            if r.get('me'): discord('DELETE', '/channels/%s/messages/%s/reactions/%s/@me' % (CHANNELS[ch], did, urllib.parse.quote(r['emoji']['name'])))
-        show_reacts(c, ch, orig, did)
-        print('onair: %s card %s: %s' % (ch, did, react_line(c, ch, orig)), flush=True)
-        time.sleep(1)
-
-def retitle():
-    """Once (11-29): cards posted with the name as a markdown link in the description get it as the title instead."""
-    c = db(); n = 0
-    for ch, did in c.execute('select channel, discord from posts where discord is not null order by ts').fetchall():
-        e = discord('GET', '/channels/%s/messages/%s' % (CHANNELS[ch], did))['embeds'][0]
-        m = re.match(r'\*\*\[(.*)\]\((https://ncmesh\.net/map/\?node=![0-9a-f]{8})\)\*\*(.*?)\n(.*)$', e.get('description', ''), re.S)
-        if not m or e.get('title'): continue
-        unesc = lambda x: re.sub(r'\\(.)', r'\1', x)
-        title = unesc(m.group(1)) + unesc(m.group(3)).replace('*new radio*', 'new radio')
-        discord('PATCH', '/channels/%s/messages/%s' % (CHANNELS[ch], did), {'embeds': [{'title': title[:256], 'url': m.group(2),
-            'description': m.group(4), 'color': e.get('color', GREEN), 'timestamp': e.get('timestamp'), 'footer': {'text': e['footer']['text']}}]})
-        n += 1; time.sleep(1)
-    print('onair: retitled %d cards' % n, flush=True)
-
 TOKEN = token()
 
 if __name__ == '__main__':
-    if '--retitle' in sys.argv:
-        retitle(); sys.exit()
-    if '--reactions' in sys.argv:
-        fix_reactions(); sys.exit()
     if '--backfill' in sys.argv:
         backfill(float(sys.argv[sys.argv.index('--backfill') + 1])); sys.exit()
     relay = Relay()

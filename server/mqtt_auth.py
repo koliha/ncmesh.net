@@ -2,7 +2,7 @@
 """NC Mesh MQTT checker: mosquitto (through the mosquitto-go-auth plugin's HTTP backend) asks this service about every
 login and every publish on mqtt.ncmesh.net. Run as its own unit (ncmesh-mqtt-auth) on 127.0.0.1:8089.
 
-Rules (rob 11-28):
+Rules:
   Login   the username and password must be a known account (meshdev / large4cats is public on purpose). The client
           id must look like a real Meshtastic radio or app: "!xxxxxxxx" (radio firmware) or
           Meshtastic{Android,Apple,Python}{MqttProxy,MqttProbe,TopicFinder}-..., or be on the allowlist. A radio
@@ -17,7 +17,7 @@ Rules (rob 11-28):
 Every refusal is logged in mqtt_auth.db (refusals), which the root guard (mqtt_guard.py) reads to firewall
 addresses that keep at it, and the admin page's MQTT tab shows. Bans, the allowlist and firewall blocks live in the
 same database; the guard posts each change to Discord's #mqtt-bans."""
-import json, os, re, sqlite3, threading, time
+import hmac, json, os, re, sqlite3, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DB = os.environ.get('NCMESH_MQTT_DB', '/var/lib/ncmesh/mqtt_auth.db')
@@ -210,7 +210,8 @@ class Checker:
     def user(self, username, password, client):
         self.refresh(); self.stats['logins'] += 1
         users = self.conf.get('users', {})
-        if username not in users or users[username] != password: return self.refuse('login', client, username)
+        if username not in users or not hmac.compare_digest(str(users[username]).encode(), (password or '').encode()):
+            return self.refuse('login', client, username)
         if username in self.conf.get('local_users', []): return True
         ok = RADIO.match(client or '') or APP.match(client or '') or client in self.allow_exact or (client or '').startswith(self.allow_prefix or ('\0',))
         if not ok: return self.refuse('client-id', client, username)
